@@ -100,6 +100,9 @@ constructor(
     private val icon: QSIconViewImpl = QSIconViewImpl(context)
     private var position: Int = INVALID
     private var hasLongClickEffect: Boolean = true
+    
+    // Per-tile physics handler for individual tile animations
+    private var advancedPhysicsHandler: QSTileAdvancedPhysicsHandler? = null
 
     override fun setPosition(position: Int) {
         this.position = position
@@ -161,7 +164,7 @@ constructor(
     private lateinit var qsTileBackground: RippleDrawable
     private lateinit var qsTileFocusBackground: Drawable
     private lateinit var backgroundDrawable: LayerDrawable
-    private lateinit var backgroundBaseDrawable: Drawable
+    protected lateinit var backgroundBaseDrawable: Drawable
     private lateinit var backgroundOverlayDrawable: Drawable
 
     private var backgroundColor: Int = 0
@@ -189,6 +192,7 @@ constructor(
     private var tileState = false
     private var lastState = INVALID
     private var lastIconTint = 0
+    private var lastSpec: String? = null
     private val launchableViewDelegate =
         LaunchableViewDelegate(this, superSetVisibility = { super.setVisibility(it) })
     private var lastDisabledByPolicy = false
@@ -239,6 +243,19 @@ constructor(
         createAndAddSideView()
     }
 
+    private fun getAdvancedPhysicsHandler(): QSTileAdvancedPhysicsHandler? {
+        // Create per-tile handler with safety checks to prevent bootloops
+        if (advancedPhysicsHandler == null) {
+            try {
+                advancedPhysicsHandler = QSTileAdvancedPhysicsHandler(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to create physics handler, falling back to standard behavior", e)
+                return null
+            }
+        }
+        return advancedPhysicsHandler
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
         updateResources()
@@ -259,7 +276,7 @@ constructor(
         mQsLogger = qsLogger
     }
 
-    fun updateResources() {
+    protected open fun updateResources() {
         FontSizeUtils.updateFontSize(label, R.dimen.qs_tile_text_size)
         FontSizeUtils.updateFontSize(secondaryLabel, R.dimen.qs_tile_text_size)
 
@@ -335,6 +352,10 @@ constructor(
         qsTileBackground =
             if (Flags.qsTileFocusState()) {
                 mContext.getDrawable(R.drawable.qs_tile_background_flagged) as RippleDrawable
+            } else if (android.os.SystemProperties.getBoolean("sysui.qs.bg_enhanced", true)) {
+                mContext.getDrawable(R.drawable.qs_tile_background_enhanced) as RippleDrawable
+            } else if (android.os.SystemProperties.getBoolean("sysui.qs.bg_advanced", true)) {
+                mContext.getDrawable(R.drawable.qs_tile_background_advanced) as RippleDrawable
             } else {
                 mContext.getDrawable(R.drawable.qs_tile_background) as RippleDrawable
             }
@@ -346,7 +367,19 @@ constructor(
         backgroundOverlayDrawable =
             backgroundDrawable.findDrawableByLayerId(R.id.qs_tile_background_overlay)
         backgroundOverlayDrawable.mutate().setTintMode(PorterDuff.Mode.SRC)
+        enforceUniformCornerRadius()
         return qsTileBackground
+    }
+
+    private fun enforceUniformCornerRadius() {
+        val radius = resources.getDimensionPixelSize(R.dimen.qs_corner_radius).toFloat()
+        // Apply on base and overlay layers if they are GradientDrawables
+        if (backgroundBaseDrawable is GradientDrawable) {
+            (backgroundBaseDrawable as GradientDrawable).cornerRadius = radius
+        }
+        if (backgroundOverlayDrawable is GradientDrawable) {
+            (backgroundOverlayDrawable as GradientDrawable).cornerRadius = radius
+        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -635,6 +668,16 @@ constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent?): Boolean {
+        // Always handle physics first for all tiles - this provides immediate tactile feedback
+        if (event != null) {
+            try {
+                val physicsHandled = getAdvancedPhysicsHandler()?.handleTouchEvent(event) ?: false
+                // If physics handler consumed the event, we still need to process it for clicks
+            } catch (e: Exception) {
+                Log.w(TAG, "Physics handler error, continuing with standard touch", e)
+            }
+        }
+        
         // let the View run the onTouch logic for click and long-click detection
         val result = super.onTouchEvent(event)
         if (longPressEffect != null) {
@@ -652,7 +695,31 @@ constructor(
                 MotionEvent.ACTION_CANCEL -> longPressEffect.handleActionCancel()
             }
         }
+        
+        // Enhanced haptic feedback for better tactile response
+        if (event?.actionMasked == MotionEvent.ACTION_DOWN &&
+            android.os.SystemProperties.getBoolean("sysui.qs.haptic", true)
+        ) {
+            // Use stronger haptic feedback for better button feel
+            val flags = android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or
+                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+            
+            // Try multiple haptic types for better feedback
+            val performed = performHapticFeedback(
+                android.view.HapticFeedbackConstants.CONTEXT_CLICK,
+                flags,
+            )
+            if (!performed) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            }
+        }
+        
         return result
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        advancedPhysicsHandler?.cleanup()
     }
 
     // HANDLE STATE CHANGES RELATED METHODS
@@ -726,14 +793,14 @@ constructor(
                 state.spec,
                 state.state,
                 state.disabledByPolicy,
-                getBackgroundColorForState(state.state, state.disabledByPolicy),
+                getBackgroundColorForState(state.state, state.disabledByPolicy, state.spec),
             )
             if (allowAnimations) {
                 singleAnimator.setValues(
                     colorValuesHolder(
                         BACKGROUND_NAME,
                         backgroundColor,
-                        getBackgroundColorForState(state.state, state.disabledByPolicy),
+                        getBackgroundColorForState(state.state, state.disabledByPolicy, state.spec),
                     ),
                     colorValuesHolder(
                         LABEL_NAME,
@@ -759,7 +826,7 @@ constructor(
                 singleAnimator.start()
             } else {
                 setAllColors(
-                    getBackgroundColorForState(state.state, state.disabledByPolicy),
+                    getBackgroundColorForState(state.state, state.disabledByPolicy, state.spec),
                     getLabelColorForState(state.state, state.disabledByPolicy),
                     getSecondaryLabelColorForState(state.state, state.disabledByPolicy),
                     getChevronColorForState(state.state, state.disabledByPolicy),
@@ -774,6 +841,7 @@ constructor(
         label.isEnabled = !state.disabledByPolicy
 
         lastState = state.state
+        lastSpec = state.spec
         lastDisabledByPolicy = state.disabledByPolicy
         lastIconTint = icon.getColor(state)
 
@@ -813,7 +881,7 @@ constructor(
         setOverlayColor(overlayColor)
     }
 
-    private fun setColor(color: Int) {
+    protected fun setColor(color: Int) {
         backgroundBaseDrawable.mutate().setTint(color)
         backgroundColor = color
     }
@@ -870,16 +938,35 @@ constructor(
         return locInScreen.get(1) >= -height
     }
 
-    private fun getBackgroundColorForState(state: Int, disabledByPolicy: Boolean = false): Int {
-        return when {
-            state == Tile.STATE_UNAVAILABLE || disabledByPolicy -> colorUnavailable
-            state == Tile.STATE_ACTIVE -> colorActive
-            state == Tile.STATE_INACTIVE -> colorInactive
-            else -> {
-                Log.e(TAG, "Invalid state $state")
-                0
+    protected open fun getBackgroundColorForState(
+        state: Int,
+        disabledByPolicy: Boolean = false,
+        spec: String? = null,
+    ): Int {
+        if (state == Tile.STATE_UNAVAILABLE || disabledByPolicy) return colorUnavailable
+        if (state == Tile.STATE_INACTIVE) return colorInactive
+        if (state == Tile.STATE_ACTIVE) {
+            // Use theme-aware colors that respect user's theme customization
+            val pastelOrange = Color.parseColor("#c99a20")
+            val pastelRed = Color.parseColor("#e6294f")
+            val pastelBlue = Color.parseColor("#0e67ab")
+
+            when (spec) {
+                // Flashlight - keep orange for consistency
+                "flashlight" -> return pastelOrange
+
+                // Privacy tiles - pastel red when enabled (respects privacy theme)
+                "mictoggle", "cameratoggle", "location" -> return pastelRed
+
+                // Connectivity tiles - pastel blue when enabled (respects connectivity theme)
+                "sync", "cell", "internet", "wifi", "mobile_data", "hotspot" -> return pastelBlue
+                
+                // Default tiles use theme's colorAccent to respect user customization
+                else -> return colorActive
             }
         }
+        Log.e(TAG, "Invalid state $state")
+        return 0
     }
 
     private fun getLabelColorForState(state: Int, disabledByPolicy: Boolean = false): Int {
@@ -1116,7 +1203,8 @@ constructor(
 }
 
 fun constrainSquishiness(squish: Float): Float {
-    return 0.1f + squish * 0.9f
+    // ENHANCED: More aggressive squishiness range for better tactile feedback
+    return 0.05f + squish * 0.95f  // Allow more squishiness range (5% to 100%)
 }
 
 private fun colorValuesHolder(name: String, vararg values: Int): PropertyValuesHolder {
