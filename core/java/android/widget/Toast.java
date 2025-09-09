@@ -115,6 +115,25 @@ public class Toast {
      */
     public static final int LENGTH_LONG = 1;
 
+    /** Default enhanced pill — same visual language as {@link #makeText}. @hide */
+    public static final int STYLE_DEFAULT = 0;
+    /** Success semantic toast (green / primary accent). @hide */
+    public static final int STYLE_SUCCESS = 1;
+    /** Warning semantic toast (tertiary accent). @hide */
+    public static final int STYLE_WARNING = 2;
+    /** Error semantic toast (error accent). @hide */
+    public static final int STYLE_ERROR = 3;
+
+    /** @hide */
+    @IntDef(prefix = { "STYLE_" }, value = {
+            STYLE_DEFAULT,
+            STYLE_SUCCESS,
+            STYLE_WARNING,
+            STYLE_ERROR,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ToastStyle {}
+
     /**
      * Text toasts will be rendered by SystemUI instead of in-app, so apps can't circumvent
      * background custom toast restrictions.
@@ -152,6 +171,10 @@ public class Toast {
      */
     @Nullable
     private CharSequence mText;
+
+    /** Semantic style for SystemUI-rendered text toasts. @hide */
+    @ToastStyle
+    private int mToastStyle = STYLE_DEFAULT;
 
     /**
      * Construct an empty Toast object.  You must call {@link #setView} before you
@@ -227,7 +250,7 @@ public class Toast {
                     ITransientNotificationCallback callback =
                             new CallbackBinder(mCallbacks, mHandler);
                     wasEnqueued = service.enqueueTextToast(pkg, mToken, mText, mDuration,
-                            isUiContext, displayId, callback);
+                            isUiContext, displayId, callback, mToastStyle);
                 }
             } else {
                 wasEnqueued = service.enqueueToast(pkg, mToken, tn, mDuration, isUiContext,
@@ -525,6 +548,28 @@ public class Toast {
 
         result.mDuration = duration;
         return result;
+    }
+
+    /**
+     * Make a SystemUI-rendered toast with a semantic style (success, warning, error).
+     *
+     * @hide
+     */
+    public static Toast makeTypedText(@NonNull Context context, @NonNull CharSequence text,
+            @Duration int duration, @ToastStyle int style) {
+        Toast result = makeText(context, text, duration);
+        result.mToastStyle = style;
+        return result;
+    }
+
+    /**
+     * Make a SystemUI-rendered toast with a semantic style (success, warning, error).
+     *
+     * @hide
+     */
+    public static Toast makeTypedText(@NonNull Context context, @StringRes int resId,
+            @Duration int duration, @ToastStyle int style) throws Resources.NotFoundException {
+        return makeTypedText(context, context.getResources().getText(resId), duration, style);
     }
 
     /**

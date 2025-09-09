@@ -445,7 +445,9 @@ public class NotificationManagerService extends SystemService {
     private static final int MESSAGE_RECONSIDER_RANKING = 1000;
     private static final int MESSAGE_RANKING_SORT = 1001;
 
-    static final int LONG_DELAY = TOAST_WINDOW_TIMEOUT - TOAST_WINDOW_ANIM_BUFFER; // 3.5 seconds
+    /** BMobile: keep LENGTH_LONG on screen slightly longer for multi-line setup toasts. */
+    static final int LONG_DELAY =
+            TOAST_WINDOW_TIMEOUT - TOAST_WINDOW_ANIM_BUFFER + 800; // 4.3 seconds
     static final int SHORT_DELAY = 2000; // 2 seconds
 
     // 1 second past the ANR timeout.
@@ -3646,10 +3648,11 @@ public class NotificationManagerService extends SystemService {
     private ToastRecord getToastRecord(int uid, int pid, String packageName, boolean isSystemToast,
             IBinder token, @Nullable CharSequence text, @Nullable ITransientNotification callback,
             int duration, Binder windowToken, int displayId,
-            @Nullable ITransientNotificationCallback textCallback) {
+            @Nullable ITransientNotificationCallback textCallback, int toastStyle) {
         if (callback == null) {
             return new TextToastRecord(this, mStatusBar, uid, pid, packageName,
-                    isSystemToast, token, text, duration, windowToken, displayId, textCallback);
+                    isSystemToast, token, text, duration, windowToken, displayId, textCallback,
+                    toastStyle);
         } else {
             return new CustomToastRecord(this, uid, pid, packageName,
                     isSystemToast, token, callback, duration, windowToken, displayId);
@@ -3665,6 +3668,14 @@ public class NotificationManagerService extends SystemService {
         return new MultiRateLimiter.Builder(getContext()).addRateLimits(TOAST_RATE_LIMITS).build();
     }
 
+    private static int sanitizeToastStyle(int toastStyle) {
+        if (toastStyle < android.widget.Toast.STYLE_DEFAULT
+                || toastStyle > android.widget.Toast.STYLE_ERROR) {
+            return android.widget.Toast.STYLE_DEFAULT;
+        }
+        return toastStyle;
+    }
+
     protected int checkComponentPermission(String permission, int uid, int owningUid,
             boolean exported) {
         return ActivityManager.checkComponentPermission(permission, uid, owningUid, exported);
@@ -3678,21 +3689,22 @@ public class NotificationManagerService extends SystemService {
         @Override
         public boolean enqueueTextToast(String pkg, IBinder token, CharSequence text, int duration,
                 boolean isUiContext, int displayId,
-                @Nullable ITransientNotificationCallback textCallback) {
+                @Nullable ITransientNotificationCallback textCallback, int toastStyle) {
             return enqueueToast(pkg, token, text, /* callback= */ null, duration, isUiContext,
-                    displayId, textCallback);
+                    displayId, textCallback, toastStyle);
         }
 
         @Override
         public boolean enqueueToast(String pkg, IBinder token, ITransientNotification callback,
                 int duration, boolean isUiContext, int displayId) {
             return enqueueToast(pkg, token, /* text= */ null, callback, duration, isUiContext,
-                    displayId, /* textCallback= */ null);
+                    displayId, /* textCallback= */ null, /* toastStyle= */ 0);
         }
 
         private boolean enqueueToast(String pkg, IBinder token, @Nullable CharSequence text,
                 @Nullable ITransientNotification callback, int duration, boolean isUiContext,
-                int displayId, @Nullable ITransientNotificationCallback textCallback) {
+                int displayId, @Nullable ITransientNotificationCallback textCallback,
+                int toastStyle) {
             if (DBG) {
                 Slog.i(TAG, "enqueueToast pkg=" + pkg + " token=" + token + " duration=" + duration
                         + " isUiContext=" + isUiContext + " displayId=" + displayId);
@@ -3704,6 +3716,8 @@ public class NotificationManagerService extends SystemService {
                         + " token=" + token);
                 return false;
             }
+
+            toastStyle = sanitizeToastStyle(toastStyle);
 
             final int callingUid = Binder.getCallingUid();
             if (!isUiContext && displayId == Display.DEFAULT_DISPLAY
@@ -3763,7 +3777,8 @@ public class NotificationManagerService extends SystemService {
                         mWindowManagerInternal.addWindowToken(windowToken, TYPE_TOAST, displayId,
                                 null /* options */);
                         record = getToastRecord(callingUid, callingPid, pkg, isSystemToast, token,
-                                text, callback, duration, windowToken, displayId, textCallback);
+                                text, callback, duration, windowToken, displayId, textCallback,
+                                toastStyle);
 
                         // Insert system toasts at the front of the queue
                         int systemToastInsertIdx = mToastQueue.size();

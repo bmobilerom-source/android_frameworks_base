@@ -451,6 +451,8 @@ android_library {
         "SystemUICustomizationLib",
         "SystemUILogLib",
         "SystemUIPluginLib",
+        "BmobileSystemUIToastLib",
+        "bmobile-applock-ui",
         "SystemUISharedLib",
         "SystemUI-shared-utils",
         "SystemUI-statsd",

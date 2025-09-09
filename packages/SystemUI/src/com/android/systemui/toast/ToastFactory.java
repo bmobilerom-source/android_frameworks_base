@@ -17,6 +17,7 @@
 package com.android.systemui.toast;
 
 import android.content.Context;
+import android.os.SystemProperties;
 import android.view.LayoutInflater;
 
 import androidx.annotation.NonNull;
@@ -28,6 +29,8 @@ import com.android.systemui.plugins.PluginListener;
 import com.android.systemui.plugins.PluginManager;
 import com.android.systemui.plugins.ToastPlugin;
 
+import com.bmobile.toast.BmobileToastPlugin;
+
 import java.io.PrintWriter;
 
 import javax.inject.Inject;
@@ -38,25 +41,28 @@ import javax.inject.Inject;
  */
 @SysUISingleton
 public class ToastFactory implements Dumpable {
-    // only one ToastPlugin can be connected at a time.
-    private ToastPlugin mPlugin;
+    // only one external ToastPlugin can be connected at a time.
+    private ToastPlugin mExternalPlugin;
+    private final BmobileToastPlugin mBuiltInPlugin;
 
     @Inject
     public ToastFactory(
             PluginManager pluginManager,
-            DumpManager dumpManager) {
+            DumpManager dumpManager,
+            BmobileToastPlugin builtInPlugin) {
+        mBuiltInPlugin = builtInPlugin;
         dumpManager.registerDumpable("ToastFactory", this);
         pluginManager.addPluginListener(
                 new PluginListener<ToastPlugin>() {
                     @Override
                     public void onPluginConnected(ToastPlugin plugin, Context pluginContext) {
-                        mPlugin = plugin;
+                        mExternalPlugin = plugin;
                     }
 
                     @Override
                     public void onPluginDisconnected(ToastPlugin plugin) {
-                        if (plugin.equals(mPlugin)) {
-                            mPlugin = null;
+                        if (plugin.equals(mExternalPlugin)) {
+                            mExternalPlugin = null;
                         }
                     }
                 }, ToastPlugin.class, false /* Allow multiple plugins */);
@@ -67,23 +73,46 @@ public class ToastFactory implements Dumpable {
      */
     public SystemUIToast createToast(Context applicationContext, Context displayContext,
             CharSequence text, String packageName, int userId, int orientation) {
+        return createToast(applicationContext, displayContext, text, packageName, userId, orientation,
+                BmobileToastPlugin.STYLE_DEFAULT);
+    }
+
+    /**
+     * Create a toast to be shown by ToastUI.
+     */
+    public SystemUIToast createToast(Context applicationContext, Context displayContext,
+            CharSequence text, String packageName, int userId, int orientation, int toastStyle) {
         LayoutInflater layoutInflater = LayoutInflater.from(displayContext);
-        if (isPluginAvailable()) {
+        BmobileToastPlugin builtIn = getActiveBuiltInPlugin();
+        if (builtIn != null) {
             return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
-                    mPlugin.createToast(text, packageName, userId), packageName, userId,
+                    builtIn.createToast(text, packageName, userId, toastStyle), packageName, userId,
+                    orientation);
+        }
+        ToastPlugin plugin = mExternalPlugin;
+        if (plugin != null) {
+            return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
+                    plugin.createToast(text, packageName, userId), packageName, userId,
                     orientation);
         }
         return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
                 packageName, userId, orientation);
     }
 
-    private boolean isPluginAvailable() {
-        return mPlugin != null;
+    /** When "1", built-in BMobile toast styling is disabled (stock AOSP pill). */
+    private static final String DISABLE_PROPERTY = "persist.sys.disable_bmobile_toast";
+
+    private BmobileToastPlugin getActiveBuiltInPlugin() {
+        if (SystemProperties.getBoolean(DISABLE_PROPERTY, false)) {
+            return null;
+        }
+        return mBuiltInPlugin;
     }
 
     @Override
     public void dump(@NonNull PrintWriter pw, @NonNull String[] args) {
         pw.println("ToastFactory:");
-        pw.println("    mAttachedPlugin=" + mPlugin);
+        pw.println("    mBuiltInPlugin=" + mBuiltInPlugin);
+        pw.println("    mExternalPlugin=" + mExternalPlugin);
     }
 }

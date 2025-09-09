@@ -65,8 +65,11 @@ import com.android.internal.util.IntPair;
 import com.android.systemui.SysuiTestCase;
 import com.android.systemui.dump.DumpManager;
 import com.android.systemui.plugins.PluginManager;
+import com.android.systemui.plugins.ToastPlugin;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.CommandQueue;
+
+import com.bmobile.toast.BmobileToastPlugin;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -111,6 +114,7 @@ public class ToastUITest extends SysuiTestCase {
     @Mock private IAccessibilityManager mAccessibilityManager;
     @Mock private PluginManager mPluginManager;
     @Mock private DumpManager mDumpManager;
+    @Mock private BmobileToastPlugin mBuiltInToastPlugin;
     private final ToastLogger mToastLogger = spy(new ToastLogger(logcatLogBuffer()));
     @Mock private PackageManager mPackageManager;
 
@@ -126,6 +130,8 @@ public class ToastUITest extends SysuiTestCase {
         mContext.addMockSystemService(WindowManager.class, mWindowManager);
         mContextSpy = spy(mContext);
         when(mContextSpy.getPackageManager()).thenReturn(mPackageManager);
+        when(mBuiltInToastPlugin.createToast(any(), any(), anyInt()))
+                .thenReturn(new ToastPlugin.Toast() { });
         doReturn(mContextSpy).when(mContextSpy).createContextAsUser(any(), anyInt());
         doReturn(mContextSpy).when(mContextSpy).createDisplayContext(any());
         mToastUI = new ToastUI(
@@ -135,7 +141,8 @@ public class ToastUITest extends SysuiTestCase {
                 mAccessibilityManager,
                 new ToastFactory(
                         mPluginManager,
-                        mDumpManager),
+                        mDumpManager,
+                        mBuiltInToastPlugin),
                 mToastLogger);
     }
 
@@ -148,8 +155,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_addsCorrectViewToWindowManager() {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         verify(mWindowManager).addView(mViewCaptor.capture(), any());
         View view = mViewCaptor.getValue();
@@ -158,8 +164,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_addsViewWithCorrectLayoutParamsToWindowManager() {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         verify(mWindowManager).addView(any(), mParamsCaptor.capture());
         ViewGroup.LayoutParams params = mParamsCaptor.getValue();
@@ -174,8 +179,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_forAndroidPackage_addsAllUserFlag() throws Exception {
-        mToastUI.showToast(ANDROID_UID, "android", TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(ANDROID_UID, "android", TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         verify(mWindowManager).addView(any(), mParamsCaptor.capture());
         ViewGroup.LayoutParams params = mParamsCaptor.getValue();
@@ -188,7 +192,7 @@ public class ToastUITest extends SysuiTestCase {
     @Test
     public void testShowToast_forSystemUiPackage_addsAllUserFlag() throws Exception {
         mToastUI.showToast(SYSTEMUI_UID, "com.android.systemui", TOKEN_1, TEXT, WINDOW_TOKEN_1,
-                Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY);
+                Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         verify(mWindowManager).addView(any(), mParamsCaptor.capture());
         ViewGroup.LayoutParams params = mParamsCaptor.getValue();
@@ -200,8 +204,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_callsCallback() throws Exception {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
 
         verify(mCallback).onToastShown();
     }
@@ -220,8 +223,7 @@ public class ToastUITest extends SysuiTestCase {
         doAnswer(writeArgumentToParcel(0, eventParcel)).when(
                 mAccessibilityManager).sendAccessibilityEvent(any(), anyInt());
 
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         eventParcel.setDataPosition(0);
         assertThat(eventParcel.dataSize()).isGreaterThan(0);
@@ -235,15 +237,13 @@ public class ToastUITest extends SysuiTestCase {
     @Test
     public void testShowToast_accessibilityManagerClientIsRemoved() throws Exception {
         when(mContextSpy.getUserId()).thenReturn(USER_ID);
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
         verify(mAccessibilityManager).removeClient(any(), eq(USER_ID));
     }
 
     @Test
     public void testHideToast_removesView() throws Exception {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         View view = verifyWmAddViewAndAttachToParent();
@@ -258,8 +258,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testHideToast_finishesToken() throws Exception {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         verifyWmAddViewAndAttachToParent();
@@ -274,8 +273,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testHideToast_callsCallback() throws RemoteException {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         verifyWmAddViewAndAttachToParent();
@@ -290,8 +288,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testHideToast_whenNotCurrentToastToken_doesNotHideToast() throws RemoteException {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         verifyWmAddViewAndAttachToParent();
@@ -306,8 +303,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testHideToast_whenNotCurrentToastPackage_doesNotHideToast() throws RemoteException {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         verifyWmAddViewAndAttachToParent();
@@ -322,13 +318,11 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_afterShowToast_hidesCurrentToast() throws RemoteException {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         View view = verifyWmAddViewAndAttachToParent();
-        mToastUI.showToast(UID_2, PACKAGE_NAME_2, TOKEN_2, TEXT, WINDOW_TOKEN_2, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_2, PACKAGE_NAME_2, TOKEN_2, TEXT, WINDOW_TOKEN_2,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         if (toast.getOutAnimation() != null) {
             assertThat(toast.getOutAnimation().isRunning()).isTrue();
@@ -342,13 +336,11 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_afterShowToast_animationListenerCleanup() throws RemoteException {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         final SystemUIToast toast = mToastUI.mToast;
 
         View view = verifyWmAddViewAndAttachToParent();
-        mToastUI.showToast(UID_2, PACKAGE_NAME_2, TOKEN_2, TEXT, WINDOW_TOKEN_2, Toast.LENGTH_LONG,
-                null, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_2, PACKAGE_NAME_2, TOKEN_2, TEXT, WINDOW_TOKEN_2,                 Toast.LENGTH_LONG, null, Display.DEFAULT_DISPLAY, 0);
 
         if (toast.getOutAnimation() != null) {
             assertThat(mToastUI.mToastOutAnimatorListener).isNotNull();
@@ -367,8 +359,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testShowToast_logs() {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
 
         verify(mToastLogger).logOnShowToast(UID_1, PACKAGE_NAME_1, TEXT, TOKEN_1.toString());
     }
@@ -383,8 +374,7 @@ public class ToastUITest extends SysuiTestCase {
                 UserHandle.getUserHandleForUid(UID_1).getIdentifier())).thenReturn(applicationInfo);
 
         // WHEN the package posts a toast
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
 
         // THEN the view can have unlimited lines
         assertThat(((TextView) mToastUI.mToast.getView()
@@ -402,8 +392,7 @@ public class ToastUITest extends SysuiTestCase {
                 UserHandle.getUserHandleForUid(UID_1).getIdentifier())).thenReturn(applicationInfo);
 
         // WHEN the package posts a toast
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
 
         // THEN the view is limited to 2 lines
         assertThat(((TextView) mToastUI.mToast.getView()
@@ -413,8 +402,7 @@ public class ToastUITest extends SysuiTestCase {
 
     @Test
     public void testHideToast_logs() {
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
-                mCallback, Display.DEFAULT_DISPLAY);
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1,                 Toast.LENGTH_LONG, mCallback, Display.DEFAULT_DISPLAY, 0);
         verifyWmAddViewAndAttachToParent();
         mToastUI.hideToast(PACKAGE_NAME_1, TOKEN_1);
         verify(mToastLogger).logOnHideToast(PACKAGE_NAME_1, TOKEN_1.toString());
@@ -432,7 +420,7 @@ public class ToastUITest extends SysuiTestCase {
     public void testShowToast_invalidDisplayId_logsAndSkipsToast() {
         int invalidDisplayId = getInvalidDisplayId();
 
-        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG,
+        mToastUI.showToast(UID_1, PACKAGE_NAME_1, TOKEN_1, TEXT, WINDOW_TOKEN_1, Toast.LENGTH_LONG, 0,
                 mCallback, invalidDisplayId);
 
         verify(mToastLogger).logOnSkipToastForInvalidDisplay(PACKAGE_NAME_1, TOKEN_1.toString(),

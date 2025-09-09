@@ -57,7 +57,7 @@ public class ToastUI implements
         ConfigurationController.ConfigurationListener,
         CommandQueue.Callbacks {
     // values from NotificationManagerService#LONG_DELAY and NotificationManagerService#SHORT_DELAY
-    private static final int TOAST_LONG_TIME = 3500; // 3.5 seconds
+    private static final int TOAST_LONG_TIME = 4300; // matches NMS LONG_DELAY + animation buffer
     private static final int TOAST_SHORT_TIME = 2000; // 2 seconds
 
     private static final String TAG = "ToastUI";
@@ -114,7 +114,7 @@ public class ToastUI implements
     @MainThread
     public void showToast(int uid, String packageName, IBinder token, CharSequence text,
             IBinder windowToken, int duration, @Nullable ITransientNotificationCallback callback,
-            int displayId) {
+            int displayId, int toastStyle) {
         Runnable showToastRunnable = () -> {
             UserHandle userHandle = UserHandle.getUserHandleForUid(uid);
             Context context;
@@ -136,7 +136,7 @@ public class ToastUI implements
             }
             Context displayContext = context.createDisplayContext(display);
             mToast = mToastFactory.createToast(mContext, displayContext /* sysuiContext */, text,
-                    packageName, userHandle.getIdentifier(), mOrientation);
+                    packageName, userHandle.getIdentifier(), mOrientation, toastStyle);
 
             if (mToast.getInAnimation() != null) {
                 mToast.getInAnimation().start();

@@ -265,7 +265,7 @@ oneway interface IStatusBar
      */
     void showToast(int uid, String packageName, IBinder token, CharSequence text,
             IBinder windowToken, int duration, @nullable ITransientNotificationCallback callback,
-            int displayId);
+            int displayId, int toastStyle);
 
     /**
      * Cancels toast with token {@code token} in {@code packageName}.
