@@ -11,8 +11,12 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,6 +34,7 @@ import com.android.systemui.log.core.LogLevel;
 import com.android.systemui.plugins.clocks.ClockController;
 import com.android.systemui.res.R;
 import com.android.systemui.shared.clocks.DefaultClockController;
+import com.android.keyguard.OnePlusLockScreenController;
 
 import java.io.PrintWriter;
 import java.lang.annotation.Retention;
@@ -99,6 +104,8 @@ public class KeyguardClockSwitch extends RelativeLayout {
     private KeyguardClockFrame mSmallClockFrame;
     private KeyguardClockFrame mLargeClockFrame;
     private ClockController mClock;
+    private OnePlusLockScreenController mOnePlusController;
+    private ContentObserver mSettingsObserver;
 
     // It's bc_smartspace_view, assigned by KeyguardClockSwitchController
     // to get the top padding for translating smartspace for weather clock
@@ -174,6 +181,7 @@ public class KeyguardClockSwitch extends RelativeLayout {
         mStatusBarHeight = mContext.getResources().getDimensionPixelSize(
                 R.dimen.status_bar_height);
         updateStatusArea(/* animate= */false);
+        updateOnePlusLockScreenVisibility();
     }
 
     /** Get bc_smartspace_view from KeyguardClockSwitchController
@@ -218,6 +226,40 @@ public class KeyguardClockSwitch extends RelativeLayout {
             removeView(findViewById(
                     com.android.systemui.customization.R.id.lockscreen_clock_view_large));
         }
+        
+        // Initialize OnePlus lockscreen controller
+        try {
+            View onePlusContainer = findViewById(R.id.oneplus_lockscreen_container);
+            if (onePlusContainer != null) {
+                mOnePlusController = new OnePlusLockScreenController(mContext, onePlusContainer);
+            }
+        } catch (Exception e) {
+            // OnePlus lockscreen not available, continue with normal keyguard
+        }
+
+        // Initialize LockScreenWidgets
+        try {
+            View lockscreenWidgets = findViewById(R.id.lockscreen_widgets);
+            if (lockscreenWidgets instanceof com.android.systemui.lockscreen.LockScreenWidgets) {
+                ((com.android.systemui.lockscreen.LockScreenWidgets) lockscreenWidgets).init();
+            }
+        } catch (Exception e) {
+            // LockScreenWidgets not available, continue with normal keyguard
+        }
+        
+        // Initialize settings observer for OnePlus lock screen style
+        mSettingsObserver = new ContentObserver(new Handler()) {
+            @Override
+            public void onChange(boolean selfChange) {
+                updateOnePlusLockScreenVisibility();
+            }
+        };
+        mContext.getContentResolver().registerContentObserver(
+            Settings.System.getUriFor("lockscreen_oneplus_style"), 
+            false, 
+            mSettingsObserver, 
+            UserHandle.USER_CURRENT);
+        
         onConfigChanged();
     }
 
@@ -514,5 +556,85 @@ public class KeyguardClockSwitch extends RelativeLayout {
         }
         pw.println("  mStatusArea = " + mStatusArea);
         pw.println("  mDisplayedClockSize = " + mDisplayedClockSize);
+    }
+
+    /**
+     * Update OnePlus lockscreen visibility based on settings
+     */
+    public void updateOnePlusLockScreenVisibility() {
+        if (mOnePlusController != null) {
+            try {
+                int onePlusEnabled = android.provider.Settings.System.getInt(mContext.getContentResolver(),
+                    "lockscreen_oneplus_style", 1);
+                if (onePlusEnabled == 1) {
+                // OnePlus style enabled - show OnePlus lockscreen, hide default clocks
+                View onePlusContainer = findViewById(R.id.oneplus_lockscreen_container);
+                if (onePlusContainer != null) {
+                    onePlusContainer.setVisibility(View.VISIBLE);
+                }
+                if (mSmallClockFrame != null) {
+                    mSmallClockFrame.setVisibility(View.GONE);
+                }
+                if (mLargeClockFrame != null) {
+                    mLargeClockFrame.setVisibility(View.GONE);
+                }
+                if (mStatusArea != null) {
+                    mStatusArea.setVisibility(View.GONE);
+                }
+                } else {
+                    // OnePlus style disabled - show default clocks, hide OnePlus lockscreen
+                    View onePlusContainer = findViewById(R.id.oneplus_lockscreen_container);
+                    if (onePlusContainer != null) {
+                        onePlusContainer.setVisibility(View.GONE);
+                    }
+                    if (mSmallClockFrame != null) {
+                        mSmallClockFrame.setVisibility(View.VISIBLE);
+                    }
+                    if (mLargeClockFrame != null) {
+                        mLargeClockFrame.setVisibility(View.VISIBLE);
+                    }
+                    if (mStatusArea != null) {
+                        mStatusArea.setVisibility(View.VISIBLE);
+                    }
+                }
+            } catch (Exception e) {
+                // Error reading settings - default to disabled state
+                View onePlusContainer = findViewById(R.id.oneplus_lockscreen_container);
+                if (onePlusContainer != null) {
+                    onePlusContainer.setVisibility(View.GONE);
+                }
+                if (mSmallClockFrame != null) {
+                    mSmallClockFrame.setVisibility(View.VISIBLE);
+                }
+                if (mLargeClockFrame != null) {
+                    mLargeClockFrame.setVisibility(View.VISIBLE);
+                }
+                if (mStatusArea != null) {
+                    mStatusArea.setVisibility(View.VISIBLE);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (mOnePlusController != null) {
+            mOnePlusController.onDestroy();
+            mOnePlusController = null;
+        }
+        if (mSettingsObserver != null) {
+            mContext.getContentResolver().unregisterContentObserver(mSettingsObserver);
+            mSettingsObserver = null;
+        }
+        // Cleanup LockScreenWidgets
+        try {
+            View lockscreenWidgets = findViewById(R.id.lockscreen_widgets);
+            if (lockscreenWidgets instanceof com.android.systemui.lockscreen.LockScreenWidgets) {
+                ((com.android.systemui.lockscreen.LockScreenWidgets) lockscreenWidgets).deInit();
+            }
+        } catch (Exception e) {
+            // LockScreenWidgets cleanup failed, continue
+        }
     }
 }

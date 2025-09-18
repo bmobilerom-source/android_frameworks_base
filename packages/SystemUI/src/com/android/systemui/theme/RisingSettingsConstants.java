@@ -30,8 +30,7 @@ public class RisingSettingsConstants {
     private static final String PREF_COLOR_SOURCE = "monet_engine_color_source";
     private static final String PREF_WHOLE_PALETTE = "monet_engine_whole_palette";
 
-    public static final String[] SYSTEM_SETTINGS_KEYS = {
-    };
+    public static final String[] SYSTEM_SETTINGS_KEYS = {};
     
     public static final String[] SECURE_SETTINGS_KEYS = {
         PREF_CHROMA_FACTOR,
@@ -55,5 +54,18 @@ public class RisingSettingsConstants {
     };
     
     public static final String[] LINEAGE_SYSTEM_SETTINGS_KEYS = {
+        // OnePlus Lock Screen Settings
+        "lockscreen_oneplus_style",
+        "lockscreen_show_battery",
+        "lockscreen_show_notifications",
+        "lockscreen_show_weather",
+        "lockscreen_show_date",
+        "lockscreen_clock_style",
+        "lockscreen_date_format",
+        // Media Art Settings (for future use)
+        "lockscreen_show_media_art",
+        "lockscreen_media_art_style",
+        "lockscreen_media_art_blur",
+        "lockscreen_media_controls"
     };
 }
