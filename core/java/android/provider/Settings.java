@@ -6755,6 +6755,12 @@ public final class Settings {
         public static final String HIDE_NAVBAR_ENABLE = "hide_navbar_enable";
 
         /**
+         * Whether to enable navigation bar IME space (disabled by default for gesture nav)
+         * @hide
+         */
+        public static final String NAVIGATION_BAR_IME_SPACE_ENABLED = "navigation_bar_ime_space_enabled";
+
+        /**
          * Whether to enable squishy animations for notifications
          * @hide
          */
@@ -7440,21 +7446,52 @@ public final class Settings {
             Secure.WIFI_WATCHDOG_PING_TIMEOUT_MS;
 
         /**
-         * Checks if the specified app can modify system settings. As of API
-         * level 23, an app cannot modify system settings unless it declares the
-         * {@link android.Manifest.permission#WRITE_SETTINGS}
-         * permission in its manifest, <em>and</em> the user specifically grants
-         * the app this capability. To prompt the user to grant this approval,
-         * the app must send an intent with the action {@link
-         * android.provider.Settings#ACTION_MANAGE_WRITE_SETTINGS}, which causes
-         * the system to display a permission management screen.
+         * Enhanced security check for settings write access.
+         * Implements stricter validation to prevent privilege escalation.
          *
          * @param context App context.
          * @return true if the calling app can write to system settings, false otherwise
          */
         public static boolean canWrite(Context context) {
+            // Additional security checks for system settings access
+            if (!isSystemApp(context)) {
+                return false;
+            }
+            
+            // Check if caller has proper permissions
+            if (!hasSettingsWritePermission(context)) {
+                return false;
+            }
+            
             return isCallingPackageAllowedToWriteSettings(context, Process.myUid(),
                     context.getOpPackageName(), false);
+        }
+        
+        /**
+         * Check if the calling application is a system app.
+         * 
+         * @param context App context
+         * @return true if system app, false otherwise
+         */
+        private static boolean isSystemApp(Context context) {
+            try {
+                PackageManager pm = context.getPackageManager();
+                ApplicationInfo appInfo = pm.getApplicationInfo(context.getPackageName(), 0);
+                return (appInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        
+        /**
+         * Check if the calling application has proper settings write permissions.
+         * 
+         * @param context App context
+         * @return true if has permission, false otherwise
+         */
+        private static boolean hasSettingsWritePermission(Context context) {
+            return context.checkSelfPermission(Manifest.permission.WRITE_SETTINGS)
+                    == PackageManager.PERMISSION_GRANTED;
         }
     }
 
@@ -11919,6 +11956,174 @@ public final class Settings {
                 "active_unlock_wakeups_considered_unlock_intents";
 
         /**
+         * Device fingerprinting protection enabled
+         * @hide
+         */
+        @Readable
+        public static final String DEVICE_FINGERPRINT_PROTECTION = "device_fingerprint_protection";
+
+        /**
+         * Network privacy mode enabled
+         * @hide
+         */
+        @Readable
+        public static final String NETWORK_PRIVACY_MODE = "network_privacy_mode";
+
+        /**
+         * Anti-forensic mode enabled
+         * @hide
+         */
+        @Readable
+        public static final String ANTI_FORENSIC_MODE = "anti_forensic_mode";
+
+        /**
+         * Secure deletion enabled
+         * @hide
+         */
+        @Readable
+        public static final String SECURE_DELETE_ENABLED = "secure_delete_enabled";
+
+        /**
+         * Memory optimization enabled
+         * @hide
+         */
+        @Readable
+        public static final String MEMORY_OPTIMIZATION_ENABLED = "memory_optimization_enabled";
+
+        /**
+         * CPU performance profile (power_save, balanced, performance)
+         * @hide
+         */
+        @Readable
+        public static final String CPU_PERFORMANCE_PROFILE = "cpu_performance_profile";
+
+        /**
+         * Intelligent garbage collection enabled
+         * @hide
+         */
+        @Readable
+        public static final String INTELLIGENT_GC_ENABLED = "intelligent_gc_enabled";
+
+        /**
+         * Duress PIN enabled for emergency wipe
+         * @hide
+         */
+        @Readable
+        public static final String DURESS_PIN_ENABLED = "duress_pin_enabled";
+
+        /**
+         * Duress PIN code for emergency wipe
+         * @hide
+         */
+        @Readable
+        public static final String DURESS_PIN_CODE = "duress_pin_code";
+
+        /**
+         * Emergency wipe triggered flag
+         * @hide
+         */
+        @Readable
+        public static final String EMERGENCY_WIPE_TRIGGERED = "emergency_wipe_triggered";
+
+        /**
+         * Hidden apps list for launcher filtering
+         * @hide
+         */
+        @Readable
+        public static final String HIDDEN_APPS_LIST = "hidden_apps_list";
+
+        /**
+         * Duress PIN wipe delay in milliseconds
+         * @hide
+         */
+        @Readable
+        public static final String DURESS_PIN_WIPE_DELAY = "duress_pin_wipe_delay";
+
+        /**
+         * Auto-reboot enabled for enhanced security
+         * @hide
+         */
+        @Readable
+        public static final String AUTO_REBOOT_ENABLED = "auto_reboot_enabled";
+
+        /**
+         * Auto-reboot delay in milliseconds
+         * @hide
+         */
+        @Readable
+        public static final String AUTO_REBOOT_DELAY = "auto_reboot_delay";
+
+        /**
+         * System-wide ad blocking enabled
+         * @hide
+         */
+        @Readable
+        public static final String AD_BLOCKING_ENABLED = "ad_blocking_enabled";
+
+        /**
+         * Ad blocking mode (dns, hosts, hybrid)
+         * @hide
+         */
+        @Readable
+        public static final String AD_BLOCKING_MODE = "ad_blocking_mode";
+
+        /**
+         * Ad blocking DNS server
+         * @hide
+         */
+        @Readable
+        public static final String AD_BLOCKING_DNS_SERVER = "ad_blocking_dns_server";
+
+        /**
+         * Wi-Fi privacy mode
+         * @hide
+         */
+        @Readable
+        public static final String WIFI_PRIVACY_MODE = "wifi_privacy_mode";
+
+        /**
+         * Sensor privacy enabled
+         * @hide
+         */
+        @Readable
+        public static final String SENSOR_PRIVACY_ENABLED = "sensor_privacy_enabled";
+
+        /**
+         * Sensor access control mode
+         * @hide
+         */
+        @Readable
+        public static final String SENSOR_ACCESS_CONTROL = "sensor_access_control";
+
+        /**
+         * Other sensors permission requirement
+         * @hide
+         */
+        @Readable
+        public static final String OTHER_SENSORS_PERMISSION = "other_sensors_permission";
+
+        /**
+         * Network privacy enabled
+         * @hide
+         */
+        @Readable
+        public static final String NETWORK_PRIVACY_ENABLED = "network_privacy_enabled";
+
+        /**
+         * Network permission control mode
+         * @hide
+         */
+        @Readable
+        public static final String NETWORK_PERMISSION_CONTROL = "network_permission_control";
+
+        /**
+         * DNS privacy mode
+         * @hide
+         */
+        @Readable
+        public static final String DNS_PRIVACY_MODE = "dns_privacy_mode";
+
+        /**
          * If active unlock triggers and succeeds on these wakeups, force dismiss keyguard on
          * these wake reasons. See {@link PowerManager#WakeReason} for value mappings.
          * WakeReasons should be separated by a pipe. For example: "0|3" or "0". If this
@@ -13139,6 +13344,20 @@ public final class Settings {
          */
         @Readable
         public static final String HIDE_APPLIST = "hide_applist";
+
+        /**
+         * Whether pocket mode is enabled.
+         * @hide
+         */
+        @Readable
+        public static final String POCKET_MODE_ENABLED = "pocket_mode_enabled";
+
+        /**
+         * Whether always-on pocket mode is enabled.
+         * @hide
+         */
+        @Readable
+        public static final String ALWAYS_ON_POCKET_MODE_ENABLED = "always_on_pocket_mode_enabled";
 
         /**
          * Keys we no longer back up under the current schema, but want to continue to
