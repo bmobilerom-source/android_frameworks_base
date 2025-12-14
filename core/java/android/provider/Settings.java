@@ -6940,6 +6940,12 @@ public final class Settings {
         public static final String AMBIENT_CUSTOM_IMAGE = "ambient_custom_image";
 
         /**
+         * Ambient Custom Image File Path
+         * @hide
+         */
+        public static final String AMBIENT_IMAGE_FILE = "ambient_image_file";
+
+        /**
          * Statusbar logo
          * @hide
          */
@@ -12917,6 +12923,64 @@ public final class Settings {
         @Readable
         public static final String THEME_CUSTOMIZATION_OVERLAY_PACKAGES =
                 "theme_customization_overlay_packages";
+
+        /**
+         * Package name of the last notification used for contextual Monet colors.
+         * @hide
+         */
+        public static final String MONET_LAST_NOTIFICATION_PACKAGE =
+                "monet_last_notification_package";
+
+        /**
+         * Comma-separated contextual Monet colors derived from notifications.
+         * @hide
+         */
+        public static final String MONET_CONTEXTUAL_COLORS = "monet_contextual_colors";
+
+        /**
+         * Whether contextual Monet colors are enabled.
+         * <p>Type: int (0 for false, 1 for true)
+         * @hide
+         */
+        public static final String MONET_CONTEXTUAL_ENABLED = "monet_contextual_enabled";
+
+        /**
+         * Selected Monet gradient preset id.
+         * @hide
+         */
+        public static final String MONET_COLOR_GRADIENT = "monet_color_gradient";
+
+        /**
+         * Comma-separated Monet gradient colors.
+         * @hide
+         */
+        public static final String MONET_GRADIENT_COLORS = "monet_gradient_colors";
+
+        /**
+         * Whether Monet gradient override is enabled.
+         * <p>Type: int (0 for false, 1 for true)
+         * @hide
+         */
+        public static final String MONET_GRADIENT_ENABLED = "monet_gradient_enabled";
+
+        /**
+         * Whether time-based Monet colors are enabled.
+         * <p>Type: int (0 for false, 1 for true)
+         * @hide
+         */
+        public static final String MONET_TIME_BASED_ENABLED = "monet_time_based_enabled";
+
+        /**
+         * Current Monet time slot id.
+         * @hide
+         */
+        public static final String MONET_CURRENT_TIME_SLOT = "monet_current_time_slot";
+
+        /**
+         * Comma-separated Monet colors for the current time slot.
+         * @hide
+         */
+        public static final String MONET_TIME_SLOT_COLORS = "monet_time_slot_colors";
 
         /**
          * Indicates whether the nav bar is forced to always be visible, even in immersive mode.

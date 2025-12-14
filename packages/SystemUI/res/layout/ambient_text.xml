@@ -24,7 +24,10 @@
     android:paddingTop="20dp"
     android:paddingBottom="20dp"
     android:paddingLeft="20dp"
-    android:visibility="visible"
+    android:visibility="gone"
+    android:clickable="false"
+    android:focusable="false"
+    android:importantForAccessibility="no"
     android:gravity="center_vertical" >
 
     <TextView
@@ -36,6 +39,7 @@
         android:textColor="@*android:color/accent_device_default"
         android:focusable="false"
         android:singleLine="false"
-        android:gravity="center_vertical"/>
+        android:gravity="center_vertical"
+        android:layout_marginTop="120dp"/>
 
 </com.android.systemui.custom.AmbientText>

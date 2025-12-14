@@ -478,6 +478,11 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
         mSmartspaceController.setSplitShadeEnabled(splitShadeEnabled);
     }
 
+    /** Hide the stock keyguard clock while bmobile ambient overlays own the AOD surface. */
+    public void setAmbientKeyguardClockSuppressed(boolean suppressed) {
+        mView.setAmbientKeyguardClockSuppressed(suppressed);
+    }
+
     /**
      * Set which clock should be displayed on the keyguard. The other one will be automatically
      * hidden.

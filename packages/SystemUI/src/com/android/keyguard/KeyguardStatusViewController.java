@@ -282,6 +282,11 @@ public class KeyguardStatusViewController extends ViewController<KeyguardStatusV
         mKeyguardClockSwitchController.displayClock(clockSize, animate);
     }
 
+    /** Suppress stock AOD clock when custom ambient content is shown. */
+    public void setAmbientKeyguardClockSuppressed(boolean suppressed) {
+        mKeyguardClockSwitchController.setAmbientKeyguardClockSuppressed(suppressed);
+    }
+
     /**
      * Performs fold to aod animation of the clocks (changes font weight from bold to thin).
      * This animation is played when AOD is enabled and foldable device is fully folded, it is

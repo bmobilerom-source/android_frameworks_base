@@ -243,12 +243,23 @@ public class KeyguardClockSwitch extends RelativeLayout {
         onConfigChanged();
     }
 
+    private boolean mAmbientKeyguardClockSuppressed = false;
+
+    /** Hide stock keyguard/AOD clock while custom ambient overlays are active. */
+    public void setAmbientKeyguardClockSuppressed(boolean suppressed) {
+        if (mAmbientKeyguardClockSuppressed != suppressed) {
+            mAmbientKeyguardClockSuppressed = suppressed;
+            updateAospClockFrameVisibility();
+        }
+    }
+
     private boolean isCustomLockscreenClockEnabled() {
         return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style", 1) != 0;
     }
 
     private void updateAospClockFrameVisibility() {
-        final int visibility = isCustomLockscreenClockEnabled() ? GONE : VISIBLE;
+        final int visibility = (isCustomLockscreenClockEnabled() || mAmbientKeyguardClockSuppressed)
+                ? GONE : VISIBLE;
         if (mSmallClockFrame != null) {
             mSmallClockFrame.setVisibility(visibility);
         }
