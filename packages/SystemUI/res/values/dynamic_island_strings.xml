@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dynamic_island_content_description">Dynamic Island</string>
+    <string name="dynamic_island_notification_fallback">Notification</string>
+    <string name="dynamic_island_notification_count_more">+%1$d</string>
+    <string name="dynamic_island_notification_count_content_description">%1$d more notifications</string>
+    <string name="dynamic_island_media_fallback">Now playing</string>
+    <string name="dynamic_island_battery_charging">Charging %1$d%%</string>
+    <string name="dynamic_island_battery_detail_plugged">Connected to power</string>
+    <string name="dynamic_island_battery_detail_level">Battery at %1$d%%</string>
+    <string name="dynamic_island_battery_full">Fully charged</string>
+    <string name="dynamic_island_media_playing">Now playing</string>
+    <string name="dynamic_island_media_paused">Paused</string>
+    <string name="dynamic_island_play">Play</string>
+    <string name="dynamic_island_pause">Pause</string>
+    <string name="dynamic_island_skip_next">Next track</string>
+    <string name="dynamic_island_skip_previous">Previous track</string>
+    <string name="dynamic_island_dismiss">Dismiss</string>
+    <string name="dynamic_island_dismiss_hint">Long-press the pill to dismiss</string>
+    <string name="dynamic_island_open">Open</string>
+    <string name="dynamic_island_call_in_progress">In call</string>
+    <string name="dynamic_island_call_return">Return to call</string>
+</resources>

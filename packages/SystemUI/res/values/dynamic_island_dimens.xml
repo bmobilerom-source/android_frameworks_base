@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="dynamic_island_compact_size">34dp</dimen>
+    <dimen name="dynamic_island_expanded_horizontal_margin">8dp</dimen>
+    <dimen name="dynamic_island_content_padding">12dp</dimen>
+    <dimen name="dynamic_island_icon_size">20dp</dimen>
+</resources>

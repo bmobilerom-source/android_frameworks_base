@@ -2137,6 +2137,44 @@ class DatabaseHelper extends SQLiteOpenHelper {
             loadStringSetting(stmt, Settings.System.STATUS_BAR_CUSTOM_HEADER_IMAGE, R.string.def_status_bar_custom_header_image);
             loadStringSetting(stmt, Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER, R.string.def_status_bar_custom_header_provider);
 
+            // Dynamic Island defaults (LineageSettings.System keys)
+            loadIntegerSetting(stmt, "status_bar_dynamic_island",
+                    R.integer.def_status_bar_dynamic_island);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_auto_cutout",
+                    R.integer.def_status_bar_dynamic_island_auto_cutout);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_plugin_notification",
+                    R.integer.def_status_bar_dynamic_island_plugin_notification);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_plugin_call",
+                    R.integer.def_status_bar_dynamic_island_plugin_call);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_plugin_media",
+                    R.integer.def_status_bar_dynamic_island_plugin_media);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_plugin_battery",
+                    R.integer.def_status_bar_dynamic_island_plugin_battery);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_position_x",
+                    R.integer.def_status_bar_dynamic_island_position_x);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_position_y",
+                    R.integer.def_status_bar_dynamic_island_position_y);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_width",
+                    R.integer.def_status_bar_dynamic_island_width);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_height",
+                    R.integer.def_status_bar_dynamic_island_height);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_corner_radius",
+                    R.integer.def_status_bar_dynamic_island_corner_radius);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_theme",
+                    R.integer.def_status_bar_dynamic_island_theme);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_peek_only",
+                    R.integer.def_status_bar_dynamic_island_peek_only);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_badge_opens_shade",
+                    R.integer.def_status_bar_dynamic_island_badge_opens_shade);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_priority_styling",
+                    R.integer.def_status_bar_dynamic_island_priority_styling);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_navigation_hints",
+                    R.integer.def_status_bar_dynamic_island_navigation_hints);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_monet_tint",
+                    R.integer.def_status_bar_dynamic_island_monet_tint);
+            loadStringSetting(stmt, "status_bar_dynamic_island_enabled_apps",
+                    R.string.def_status_bar_dynamic_island_enabled_apps);
+
             // Hide IME space default
             loadIntegerSetting(stmt, Settings.System.HIDE_IME_SPACE_ENABLE, R.integer.def_hide_ime_space_enable);
 

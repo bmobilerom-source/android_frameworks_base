@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.core
 
 import android.view.Display
 import android.view.View
+import com.android.systemui.statusbar.island.DynamicIslandStarter
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.systemui.CoreStartable
 import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor
@@ -81,7 +82,8 @@ constructor(
     private val bubblesOptional: Optional<Bubbles>,
     private val dumpManager: DumpManager,
     powerInteractor: PowerInteractor,
-    primaryBouncerInteractor: PrimaryBouncerInteractor,
+    private val primaryBouncerInteractor: PrimaryBouncerInteractor,
+    private val dynamicIslandStarter: DynamicIslandStarter,
 ) : CoreStartable {
 
     private val dumpableName: String =
@@ -200,6 +202,7 @@ constructor(
                     // a heads-up notification was being displayed and should continue being
                     // displayed).
                     shadeSurface.updateExpansionAndVisibility()
+                    dynamicIslandStarter.bind(null)
                 }
             }
     }
