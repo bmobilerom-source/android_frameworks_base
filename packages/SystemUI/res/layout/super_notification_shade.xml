@@ -129,4 +129,5 @@
         android:importantForAccessibility="no"
         sysui:ignoreRightInset="true"
     />
+
 </com.android.systemui.shade.NotificationShadeWindowView>

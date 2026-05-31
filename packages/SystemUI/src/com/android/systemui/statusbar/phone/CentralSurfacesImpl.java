@@ -199,6 +199,7 @@ import com.android.systemui.statusbar.NotificationRemoteInputManager;
 import com.android.systemui.statusbar.NotificationShadeDepthController;
 import com.android.systemui.statusbar.NotificationShadeWindowController;
 import com.android.systemui.statusbar.OnGoingActionProgressController;
+import com.android.systemui.statusbar.island.DynamicIslandStarter;
 import com.android.systemui.statusbar.PowerButtonReveal;
 import com.android.systemui.statusbar.PulseExpansionHandler;
 import com.android.systemui.statusbar.StatusBarState;
@@ -386,6 +387,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
     private final MediaArtUtils mMediaArtUtils;
 
     private OnGoingActionProgressController mOnGoingActionProgressController = null;
+    private DynamicIslandStarter mDynamicIslandStarter;
 
     @Inject public NotificationListener mNotificationListener;
 
@@ -717,7 +719,8 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             BrightnessMirrorShowingInteractor brightnessMirrorShowingInteractor,
             GlanceableHubContainerController glanceableHubContainerController,
             EmergencyGestureIntentFactory emergencyGestureIntentFactory,
-            ViewCaptureAwareWindowManager viewCaptureAwareWindowManager
+            ViewCaptureAwareWindowManager viewCaptureAwareWindowManager,
+            DynamicIslandStarter dynamicIslandStarter
     ) {
         mContext = context;
         mNotificationsController = notificationsController;
@@ -856,6 +859,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
         mLightRevealScrim = lightRevealScrim;
 
         mViewCaptureAwareWindowManager = viewCaptureAwareWindowManager;
+        mDynamicIslandStarter = dynamicIslandStarter;
 
         if (PredictiveBackSysUiFlag.isEnabled()) {
             mContext.getApplicationInfo().setEnableOnBackInvokedCallback(true);
@@ -1279,6 +1283,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                                         mContext,
                                         statusBarViewController.getOngoingActionProgressGroup(),
                                         mNotificationListener, mKeyguardStateController);
+                        mDynamicIslandStarter.bind(null);
                     });
         }
         if (!StatusBarRootModernization.isEnabled() && !StatusBarConnectedDisplays.isEnabled()) {
@@ -1597,6 +1602,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
         mNotificationShadeWindowController.fetchWindowRootView();
         getNotificationShadeWindowViewController().setupExpandedStatusBar();
         getNotificationShadeWindowViewController().setupCommunalHubLayout();
+        mDynamicIslandStarter.bind(null);
     }
 
     protected NotificationShadeWindowViewController getNotificationShadeWindowViewController() {
