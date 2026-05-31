@@ -26,6 +26,7 @@ import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.ProgressBar
 import androidx.annotation.VisibleForTesting
+import androidx.compose.ui.platform.ComposeView
 import com.android.systemui.Flags
 import com.android.systemui.Gefingerpoken
 import com.android.systemui.battery.BatteryMeterView
@@ -243,6 +244,11 @@ private constructor(
             mView.findViewById(R.id.ongoing_action_app_icon) as ImageView,
             mView.findViewById(R.id.app_action_progress) as ProgressBar,
         )
+    }
+
+    /** @LineageExtension Returns the Dynamic Island Compose host, if present. */
+    fun getDynamicIslandComposeView(): ComposeView? {
+        return mView.findViewById(R.id.dynamic_island_compose_view)
     }
 
     private fun addDarkReceivers() {

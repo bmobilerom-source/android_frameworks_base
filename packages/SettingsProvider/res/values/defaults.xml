@@ -170,6 +170,26 @@
     <integer name="def_status_bar_logo_position">0</integer>
     <integer name="def_status_bar_logo_style">0</integer>
 
+    <!-- Dynamic Island defaults (LineageSettings.System keys) -->
+    <integer name="def_status_bar_dynamic_island">0</integer>
+    <integer name="def_status_bar_dynamic_island_auto_cutout">0</integer>
+    <integer name="def_status_bar_dynamic_island_plugin_notification">1</integer>
+    <integer name="def_status_bar_dynamic_island_plugin_call">1</integer>
+    <integer name="def_status_bar_dynamic_island_plugin_media">1</integer>
+    <integer name="def_status_bar_dynamic_island_plugin_battery">1</integer>
+    <integer name="def_status_bar_dynamic_island_position_x">0</integer>
+    <integer name="def_status_bar_dynamic_island_position_y">0</integer>
+    <integer name="def_status_bar_dynamic_island_width">120</integer>
+    <integer name="def_status_bar_dynamic_island_height">84</integer>
+    <integer name="def_status_bar_dynamic_island_corner_radius">28</integer>
+    <integer name="def_status_bar_dynamic_island_theme">0</integer>
+    <integer name="def_status_bar_dynamic_island_peek_only">0</integer>
+    <integer name="def_status_bar_dynamic_island_badge_opens_shade">1</integer>
+    <integer name="def_status_bar_dynamic_island_priority_styling">1</integer>
+    <integer name="def_status_bar_dynamic_island_navigation_hints">1</integer>
+    <integer name="def_status_bar_dynamic_island_monet_tint">0</integer>
+    <string name="def_status_bar_dynamic_island_enabled_apps" translatable="false"></string>
+
     <!-- Default for hide IME space -->
     <integer name="def_hide_ime_space_enable">1</integer>
 

@@ -504,6 +504,11 @@ public class NotificationMediaManager implements Dumpable {
         return PlaybackState.STATE_NONE;
     }
 
+    /** @LineageExtension Returns the active media controller for Dynamic Island controls. */
+    public MediaController getMediaController() {
+        return mMediaController;
+    }
+
     private void clearCurrentMediaNotificationSession() {
         mMediaMetadata = null;
         if (mMediaController != null) {
