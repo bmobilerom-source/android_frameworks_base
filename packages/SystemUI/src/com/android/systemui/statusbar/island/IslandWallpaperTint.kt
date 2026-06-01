@@ -34,8 +34,13 @@ object IslandWallpaperTint {
         systemDark: Boolean,
     ): Color {
         val primary = Color(colors.primaryColor.toArgb())
-        val secondary = Color(colors.secondaryColor.toArgb())
-        val blended = lerp(primary, secondary, 0.35f)
+        val secondaryArgb = colors.secondaryColor?.toArgb()
+        val blended =
+            if (secondaryArgb != null) {
+                lerp(primary, Color(secondaryArgb), 0.35f)
+            } else {
+                primary
+            }
         val alpha = if (systemDark) 0.88f else 0.94f
         return blended.copy(alpha = alpha)
     }
