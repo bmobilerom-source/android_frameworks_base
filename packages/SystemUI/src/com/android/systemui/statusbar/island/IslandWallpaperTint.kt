@@ -16,23 +16,39 @@
 
 package com.android.systemui.statusbar.island
 
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 /** Resolves pill background from wallpaper Monet colors when enabled. */
 object IslandWallpaperTint {
+    fun systemWallpaperColors(context: Context): WallpaperColors? {
+        val wm = context.getSystemService(WallpaperManager::class.java) ?: return null
+        return wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+    }
+
+    fun pillBackgroundFromWallpaperColors(
+        colors: WallpaperColors,
+        systemDark: Boolean,
+    ): Color {
+        val primary = Color(colors.primaryColor.toArgb())
+        val secondary = Color(colors.secondaryColor.toArgb())
+        val blended = lerp(primary, secondary, 0.35f)
+        val alpha = if (systemDark) 0.88f else 0.94f
+        return blended.copy(alpha = alpha)
+    }
+
     fun pillBackground(
         context: Context,
         settings: IslandSettings,
         systemDark: Boolean,
     ): Color {
         if (settings.monetTint && settings.theme == IslandThemeMode.SYSTEM) {
-            val wm = context.getSystemService(WallpaperManager::class.java)
-            val colors = wm?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            val colors = systemWallpaperColors(context)
             if (colors != null) {
-                val alpha = if (systemDark) 0.88f else 0.94f
-                return Color(colors.primaryColor.toArgb()).copy(alpha = alpha)
+                return pillBackgroundFromWallpaperColors(colors, systemDark)
             }
         }
         return defaultPillBackground(settings.theme, systemDark)

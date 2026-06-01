@@ -87,9 +87,8 @@ class IslandSettingsRepository(
             suppressSystemNotifications = getToggleSetting(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_SUPPRESS_SYSTEM_NOTIFICATIONS,
             ),
-            peekOnly = getToggleSetting(
-                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_PEEK_ONLY,
-            ),
+            // Temporarily disabled pending additional device soak validation.
+            peekOnly = false,
             badgeOpensShade = getToggleSetting(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_BADGE_OPENS_SHADE,
                 defaultOn = true,
@@ -98,10 +97,8 @@ class IslandSettingsRepository(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_PRIORITY_STYLING,
                 defaultOn = true,
             ),
-            navigationHints = getToggleSetting(
-                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_NAVIGATION_HINTS,
-                defaultOn = true,
-            ),
+            // Temporarily disabled pending additional device soak validation.
+            navigationHints = false,
             monetTint = getToggleSetting(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
             ),
@@ -131,11 +128,13 @@ class IslandSettingsRepository(
         cutout: DisplayCutout?,
         displayWidth: Int,
     ): Boolean {
-        if (settings.enabled || settings.autoCutout) {
+        if (settings.enabled) {
             return true
         }
-        // Devices with a centered notch (e.g. crosshatch) when settings were never migrated.
-        return hasCenteredCutout(cutout, displayWidth)
+        if (settings.autoCutout) {
+            return hasCenteredCutout(cutout, displayWidth)
+        }
+        return false
     }
 
     fun hasCenteredCutout(cutout: DisplayCutout?, displayWidth: Int): Boolean {
@@ -163,16 +162,16 @@ class IslandSettingsRepository(
 
     /**
      * LineageParts writes [LineageSettings]; device overlays seed [AndroidSettings.System].
-     * Either store may hold the authoritative value — use logical OR for on/off keys.
+     * Prefer Lineage when present so a user toggle off is not overridden by a stale System value.
      */
     private fun getToggleSetting(key: String, defaultOn: Boolean = false): Boolean {
-        val lineageOn = isLineageSettingOn(key)
-        val systemOn = isAndroidSystemSettingOn(key)
-        return when {
-            lineageOn || systemOn -> true
-            hasLineageSetting(key) || hasAndroidSystemSetting(key) -> false
-            else -> defaultOn
+        if (hasLineageSetting(key)) {
+            return isLineageSettingOn(key)
         }
+        if (hasAndroidSystemSetting(key)) {
+            return isAndroidSystemSettingOn(key)
+        }
+        return defaultOn
     }
 
     private fun isLineageSettingOn(key: String): Boolean {

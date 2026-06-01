@@ -48,7 +48,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.app.WallpaperManager
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -173,7 +177,11 @@ private fun DynamicIslandComposeContent(
 
         val context = LocalContext.current
         val pillBackground =
-            IslandWallpaperTint.pillBackground(context, state.settings, systemDark)
+            rememberIslandPillBackground(
+                context = context,
+                settings = state.settings,
+                systemDark = systemDark,
+            )
         val contentColor = islandContentColor(colorScheme.onSurface, state.content)
 
         MaterialTheme(colorScheme = colorScheme) {
@@ -750,4 +758,52 @@ private fun CallExpandedTimer(content: IslandContent, contentColor: Color) {
         color = contentColor,
         style = MaterialTheme.typography.headlineSmall,
     )
+}
+
+@Composable
+private fun rememberIslandPillBackground(
+    context: android.content.Context,
+    settings: IslandSettings,
+    systemDark: Boolean,
+): Color {
+    val useMonet = settings.monetTint && settings.theme == IslandThemeMode.SYSTEM
+    var monetColor by remember(settings.monetTint, settings.theme) {
+        mutableStateOf<Color?>(null)
+    }
+    DisposableEffect(useMonet, systemDark) {
+        if (!useMonet) {
+            monetColor = null
+            onDispose {}
+        } else {
+            val wallpaperManager = context.getSystemService(WallpaperManager::class.java)
+            if (wallpaperManager == null) {
+                onDispose {}
+            } else {
+                val listener =
+                    WallpaperManager.OnColorsChangedListener { colors, which ->
+                        if (which and WallpaperManager.FLAG_SYSTEM == 0) {
+                            return@OnColorsChangedListener
+                        }
+                        monetColor =
+                            colors?.let {
+                                IslandWallpaperTint.pillBackgroundFromWallpaperColors(
+                                    it,
+                                    systemDark,
+                                )
+                            }
+                    }
+                val handler = Handler(Looper.getMainLooper())
+                wallpaperManager.addOnColorsChangedListener(listener, handler)
+                IslandWallpaperTint.systemWallpaperColors(context)?.let { colors ->
+                    monetColor =
+                        IslandWallpaperTint.pillBackgroundFromWallpaperColors(colors, systemDark)
+                }
+                onDispose {
+                    wallpaperManager.removeOnColorsChangedListener(listener)
+                }
+            }
+        }
+    }
+    return monetColor
+        ?: IslandWallpaperTint.pillBackground(context, settings, systemDark)
 }
