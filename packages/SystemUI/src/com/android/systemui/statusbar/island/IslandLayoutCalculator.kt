@@ -42,6 +42,8 @@ data class IslandLayoutPosition(
  */
 object IslandLayoutCalculator {
     private const val CUTOUT_CLEARANCE_PX = 8
+    /** Extra drop below the cutout/status-bar lane so the pill sits visibly lower. */
+    private const val ACTIVE_BELOW_CUTOUT_DP = 14f
     private const val COMPACT_PILL_DP = 40f
 
     fun compactPillSizePx(density: Float): Int {
@@ -58,12 +60,15 @@ object IslandLayoutCalculator {
         idle: Boolean,
         userOffsetXPx: Int,
         userOffsetYPx: Int,
+        density: Float,
     ): IslandLayoutPosition {
+        val baselineOffsetYPx = (ACTIVE_BELOW_CUTOUT_DP * density).toInt()
+        val totalOffsetYPx = baselineOffsetYPx + userOffsetYPx
         if (displayWidth <= 0 || displayHeight <= 0) {
             return IslandLayoutPosition(
                 anchor = if (idle) IslandAnchor.SCREEN_CENTER else IslandAnchor.TOP_CENTER,
                 offsetXPx = userOffsetXPx,
-                offsetYPx = userOffsetYPx,
+                offsetYPx = totalOffsetYPx,
             )
         }
 
@@ -75,7 +80,7 @@ object IslandLayoutCalculator {
                 pillWidthPx = pillWidthPx,
                 pillHeightPx = pillHeightPx,
                 userOffsetXPx = userOffsetXPx,
-                userOffsetYPx = userOffsetYPx,
+                userOffsetYPx = totalOffsetYPx,
             )
         } else {
             computeActivePosition(
@@ -85,7 +90,7 @@ object IslandLayoutCalculator {
                 pillWidthPx = pillWidthPx,
                 pillHeightPx = pillHeightPx,
                 userOffsetXPx = userOffsetXPx,
-                userOffsetYPx = userOffsetYPx,
+                userOffsetYPx = totalOffsetYPx,
             )
         }
     }
@@ -121,8 +126,13 @@ object IslandLayoutCalculator {
         userOffsetYPx: Int,
     ): IslandLayoutPosition {
         val cutoutBottom = cutoutBottomPx(cutout, statusBarHeightPx)
-        val maxTop = (statusBarHeightPx - pillHeightPx).coerceAtLeast(0)
-        var topY = cutoutBottom.coerceIn(0, maxTop)
+        // Allow the pill to sit partly below the status bar after clearing the cutout.
+        val belowBarSlackPx = pillHeightPx.coerceAtLeast(CUTOUT_CLEARANCE_PX * 2)
+        val maxTop = (statusBarHeightPx + belowBarSlackPx - pillHeightPx).coerceAtLeast(0)
+        var topY =
+            (cutoutBottom + CUTOUT_CLEARANCE_PX)
+                .coerceAtLeast(cutoutBottom)
+                .coerceIn(0, maxTop)
 
         // If a wide expanded pill still intersects the cutout horizontally, drop below it.
         val centerX = displayWidth / 2

@@ -99,6 +99,8 @@ class DynamicIslandController(
     private var attachRetryCount = 0
     private var callUiHidden = false
     private var mediaUiHidden = false
+    private var batteryUiHidden = false
+    private val dismissedNotificationKeys = mutableSetOf<String>()
 
     fun isStarted(): Boolean = started
 
@@ -349,6 +351,7 @@ class DynamicIslandController(
             idle = idle,
             userOffsetXPx = userOffsetXPx,
             userOffsetYPx = userOffsetYPx,
+            density = metrics.density,
         )
     }
 
@@ -740,6 +743,8 @@ class DynamicIslandController(
                 return
             }
             IslandContentType.NOTIFICATION -> {
+                activeNotification?.key?.let { dismissedNotificationKeys.add(it) }
+                pendingNotification?.notificationKey?.let { dismissedNotificationKeys.add(it) }
                 pendingNotification = null
                 activeNotification = null
             }
@@ -747,7 +752,10 @@ class DynamicIslandController(
                 mediaContent = null
                 mediaUiHidden = true
             }
-            IslandContentType.BATTERY -> batteryContent = null
+            IslandContentType.BATTERY -> {
+                batteryUiHidden = true
+                batteryContent = null
+            }
             IslandContentType.NONE -> Unit
         }
         displayState = IslandDisplayState.CLOSED
@@ -799,7 +807,7 @@ class DynamicIslandController(
                 if (settings.pluginCall && !callUiHidden) callContent else null,
                 if (settings.pluginNotification) pendingNotification else null,
                 if (settings.pluginMedia && !mediaUiHidden) mediaContent else null,
-                if (settings.pluginBattery) batteryContent else null,
+                if (settings.pluginBattery && !batteryUiHidden) batteryContent else null,
             ).firstOrNull() ?: IslandContent(IslandContentType.NONE, "")
 
         if (activeContent.type == IslandContentType.NONE) {
@@ -831,9 +839,9 @@ class DynamicIslandController(
                 displayState = IslandDisplayState.CLOSED
                 pendingNotification = null
                 activeNotification = null
-                if (batteryContent?.isCharging != true) {
-                    batteryContent = null
-                }
+                // Do not preserve charging content after timeout; otherwise the
+                // recompute path re-opens the island while still plugged in.
+                batteryContent = null
                 recomputeActiveContent()
                 publishUi()
             }.also { handler.postDelayed(it, delayMs) }
@@ -978,6 +986,7 @@ class DynamicIslandController(
         rankingMap: NotificationListenerService.RankingMap,
     ) {
         if (!started || !canProcessIslandEvents() || !shouldAcceptNotification(sbn)) return
+        if (sbn.key in dismissedNotificationKeys) return
         if (callContent != null && settings.pluginCall) return
         pendingNotification = notificationToContent(sbn, rankingMap)
         activeNotification = sbn
@@ -991,6 +1000,7 @@ class DynamicIslandController(
         sbn: StatusBarNotification,
         rankingMap: NotificationListenerService.RankingMap,
     ) {
+        dismissedNotificationKeys.remove(sbn.key)
         if (activeNotification?.key == sbn.key ||
             pendingNotification?.notificationKey == sbn.key
         ) {
@@ -1049,6 +1059,18 @@ class DynamicIslandController(
 
     override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
         if (!canProcessIslandEvents() || !settings.pluginBattery) return
+        if (!pluggedIn) {
+            batteryUiHidden = false
+            batteryContent = null
+            lastBatteryPlugged = false
+            recomputeActiveContent()
+            publishUi()
+            return
+        }
+        if (batteryUiHidden) {
+            lastBatteryPlugged = pluggedIn
+            return
+        }
         if (pluggedIn && !lastBatteryPlugged) {
             batteryContent =
                 IslandContent(
@@ -1065,10 +1087,6 @@ class DynamicIslandController(
             recomputeActiveContent()
             scheduleAutoCollapse()
             publishUi()
-        } else if (!pluggedIn) {
-            batteryContent = null
-            recomputeActiveContent()
-            publishUi()
         }
         lastBatteryPlugged = pluggedIn
     }
@@ -1079,6 +1097,8 @@ class DynamicIslandController(
             pendingNotification = null
             activeNotification = null
             batteryContent = null
+            batteryUiHidden = false
+            dismissedNotificationKeys.clear()
             cancelAutoCollapse()
         }
         publishUi()
