@@ -1,7 +1,11 @@
 package com.android.server.security;
 
 import android.content.Context;
-import android.os.SystemProperties;
+import android.database.ContentObserver;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
 import java.util.Timer;
@@ -18,6 +22,7 @@ public class AutoRebootManager {
     private final Context mContext;
     private static AutoRebootManager sInstance;
     private Timer mRebootTimer;
+    private ContentObserver mSettingsObserver;
     
     // Auto-reboot settings
     private static final String AUTO_REBOOT_ENABLED = "auto_reboot_enabled";
@@ -42,9 +47,34 @@ public class AutoRebootManager {
      * Initialize auto-reboot functionality.
      */
     public void initialize() {
+        registerSettingsObserver();
         if (isAutoRebootEnabled()) {
             scheduleAutoReboot();
         }
+    }
+
+    private void registerSettingsObserver() {
+        if (mSettingsObserver != null) {
+            return;
+        }
+        Handler handler = new Handler(Looper.getMainLooper());
+        mSettingsObserver = new ContentObserver(handler) {
+            @Override
+            public void onChange(boolean selfChange, Uri uri) {
+                if (isAutoRebootEnabled()) {
+                    scheduleAutoReboot();
+                } else {
+                    cancelScheduledReboot();
+                }
+            }
+        };
+        final android.content.ContentResolver resolver = mContext.getContentResolver();
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.AUTO_REBOOT_ENABLED),
+                false, mSettingsObserver);
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.AUTO_REBOOT_DELAY),
+                false, mSettingsObserver);
     }
     
     /**
@@ -180,13 +210,10 @@ public class AutoRebootManager {
     private void performAutoReboot() {
         try {
             Log.i(TAG, "Auto-reboot triggered - device will reboot for security");
-            
-            // Set reboot reason
-            SystemProperties.set("sys.powerctl", "reboot,auto_reboot");
-            
-            // Execute reboot
-            Runtime.getRuntime().exec("reboot");
-            
+            PowerManager pm = mContext.getSystemService(PowerManager.class);
+            if (pm != null) {
+                pm.reboot("auto_reboot");
+            }
         } catch (Exception e) {
             Log.e(TAG, "Auto-reboot failed", e);
         }

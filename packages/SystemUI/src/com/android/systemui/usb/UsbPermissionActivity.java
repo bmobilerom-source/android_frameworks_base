@@ -18,6 +18,8 @@ package com.android.systemui.usb;
 
 import android.content.res.Resources;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.Toast;
 
 import javax.inject.Inject;
 
@@ -26,6 +28,7 @@ import javax.inject.Inject;
  */
 public class UsbPermissionActivity extends UsbDialogActivity {
 
+    private static final String BLOCK_USB_POPUP_KEY = "block_usb_popup_enabled";
     private boolean mPermissionGranted = false;
     private UsbAudioWarningDialogMessage mUsbPermissionMessageHandler;
 
@@ -37,6 +40,11 @@ public class UsbPermissionActivity extends UsbDialogActivity {
     @Override
     public void onCreate(Bundle icicle) {
         super.onCreate(icicle);
+        if (isUsbPopupBlocked()) {
+            Toast.makeText(this, "USB popup blocked by security policy", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         mUsbPermissionMessageHandler.init(UsbAudioWarningDialogMessage.TYPE_PERMISSION,
                 mDialogHelper);
     }
@@ -80,5 +88,9 @@ public class UsbPermissionActivity extends UsbDialogActivity {
         }
         mPermissionGranted = true;
         finish();
+    }
+
+    private boolean isUsbPopupBlocked() {
+        return Settings.Secure.getInt(getContentResolver(), BLOCK_USB_POPUP_KEY, 0) != 0;
     }
 }

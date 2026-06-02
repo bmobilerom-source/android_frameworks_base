@@ -56,8 +56,13 @@ import android.app.AlarmManager.OnAlarmListener;
 import android.app.AppOpsManager;
 import android.app.BroadcastOptions;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.database.ContentObserver;
+import android.net.Uri;
+import android.os.Handler;
+import android.provider.Settings;
 import android.location.ILocationCallback;
 import android.location.ILocationListener;
 import android.location.LastLocationRequest;
@@ -128,6 +133,7 @@ import com.android.server.location.injector.UserInfoHelper;
 import com.android.server.location.injector.UserInfoHelper.UserListener;
 import com.android.server.location.listeners.ListenerMultiplexer;
 import com.android.server.location.listeners.RemovableListenerRegistration;
+import com.android.server.location.privacy.BLocationPrivacyPolicy;
 import com.android.server.location.settings.LocationSettings;
 import com.android.server.location.settings.LocationUserSettings;
 
@@ -512,6 +518,28 @@ public class LocationProviderManager extends
             synchronized (mMultiplexerLock) {
                 return mBypassPermitted && !mPermitted;
             }
+        }
+
+        /**
+         * Applies bMobile location privacy (sharing / background / time / precision) before
+         * delivery. Matches {@link LocationPrivacyManager} Secure settings keys in Settings.
+         */
+        @GuardedBy("mMultiplexerLock")
+        @Nullable
+        final LocationResult applyBLocationPrivacy(@Nullable LocationResult fineLocationResult) {
+            if (fineLocationResult == null) {
+                return null;
+            }
+            LocationResult result = fineLocationResult.asLastLocationResult();
+            if (result == null) {
+                return null;
+            }
+            final boolean inEmergency = mEmergencyHelper.isInEmergency(getIdentity().getUid());
+            if (mBLocationPrivacyPolicy.shouldMaskLocation(
+                    getIdentity(), !isForeground(), isOnlyBypassPermitted(), inEmergency)) {
+                return null;
+            }
+            return result.map(mBLocationPrivacyPolicy::applyPrecision);
         }
 
         public final void flush(int requestCode) {
@@ -925,6 +953,11 @@ public class LocationProviderManager extends
                             + " expired at " + TimeUtils.formatRealtime(mExpirationRealtimeMs));
                 }
                 remove();
+                return null;
+            }
+
+            fineLocationResult = applyBLocationPrivacy(fineLocationResult);
+            if (fineLocationResult == null) {
                 return null;
             }
 
@@ -1358,6 +1391,8 @@ public class LocationProviderManager extends
                 fineLocationResult = fineLocationResult.asLastLocationResult();
             }
 
+            fineLocationResult = applyBLocationPrivacy(fineLocationResult);
+
             LocationResult locationResult = getPermittedLocationResult(fineLocationResult,
                     getPermissionLevel());
 
@@ -1453,6 +1488,7 @@ public class LocationProviderManager extends
     protected final ScreenInteractiveHelper mScreenInteractiveHelper;
     protected final LocationUsageLogger mLocationUsageLogger;
     protected final LocationFudger mLocationFudger;
+    protected final BLocationPrivacyPolicy mBLocationPrivacyPolicy;
     protected final EmergencyHelper mEmergencyHelper;
     private final PackageResetHelper mPackageResetHelper;
 
@@ -1491,6 +1527,13 @@ public class LocationProviderManager extends
             this::onScreenInteractiveChanged;
     private final EmergencyHelper.EmergencyStateChangedListener mEmergencyStateChangedListener =
             this::onEmergencyStateChanged;
+    private final ContentObserver mBLocationPrivacySettingsObserver =
+            new ContentObserver(new Handler(FgThread.getHandler().getLooper())) {
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    onBLocationPrivacySettingsChanged();
+                }
+            };
     private final PackageResetHelper.Responder mPackageResetResponder =
             new PackageResetHelper.Responder() {
                 @Override
@@ -1564,6 +1607,7 @@ public class LocationProviderManager extends
         mScreenInteractiveHelper = injector.getScreenInteractiveHelper();
         mLocationUsageLogger = injector.getLocationUsageLogger();
         mLocationFudger = new LocationFudger(mSettingsHelper.getCoarseLocationAccuracyM());
+        mBLocationPrivacyPolicy = new BLocationPrivacyPolicy(mContext);
         mEmergencyHelper = injector.getEmergencyHelper();
         mPackageResetHelper = injector.getPackageResetHelper();
 
@@ -1582,6 +1626,7 @@ public class LocationProviderManager extends
             mUserHelper.addListener(mUserChangedListener);
             mLocationSettings.registerLocationUserSettingsListener(mLocationUserSettingsListener);
             mSettingsHelper.addOnLocationEnabledChangedListener(mLocationEnabledChangedListener);
+            registerBLocationPrivacySettingsObserver();
 
             final long identity = Binder.clearCallingIdentity();
             try {
@@ -1610,6 +1655,7 @@ public class LocationProviderManager extends
             mUserHelper.removeListener(mUserChangedListener);
             mLocationSettings.unregisterLocationUserSettingsListener(mLocationUserSettingsListener);
             mSettingsHelper.removeOnLocationEnabledChangedListener(mLocationEnabledChangedListener);
+            unregisterBLocationPrivacySettingsObserver();
 
             // if external entities are registering listeners it's their responsibility to
             // unregister them before stopManager() is called
@@ -1621,6 +1667,36 @@ public class LocationProviderManager extends
             mStateChangedListener = null;
             mState = STATE_STOPPED;
         }
+    }
+
+    private void registerBLocationPrivacySettingsObserver() {
+        final ContentResolver resolver = mContext.getContentResolver();
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(BLocationPrivacyPolicy.KEY_LOCATION_SHARING),
+                false, mBLocationPrivacySettingsObserver);
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(BLocationPrivacyPolicy.KEY_BACKGROUND_ACCESS),
+                false, mBLocationPrivacySettingsObserver);
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(BLocationPrivacyPolicy.KEY_TIME_RESTRICTIONS),
+                false, mBLocationPrivacySettingsObserver);
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(BLocationPrivacyPolicy.KEY_ALLOWED_TIMES),
+                false, mBLocationPrivacySettingsObserver);
+        resolver.registerContentObserver(
+                Settings.Secure.getUriFor(BLocationPrivacyPolicy.KEY_LOCATION_PRECISION),
+                false, mBLocationPrivacySettingsObserver);
+    }
+
+    private void unregisterBLocationPrivacySettingsObserver() {
+        mContext.getContentResolver().unregisterContentObserver(mBLocationPrivacySettingsObserver);
+    }
+
+    @GuardedBy("mMultiplexerLock")
+    private void onBLocationPrivacySettingsChanged() {
+        deliverToListeners(registration -> {
+            return registration.acceptLocationChange(null);
+        });
     }
 
     public String getName() {

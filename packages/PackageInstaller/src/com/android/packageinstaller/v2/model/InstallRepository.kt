@@ -40,6 +40,7 @@ import android.util.EventLog
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.android.packageinstaller.InstallAppWhitelistPolicy
 import com.android.packageinstaller.R
 import com.android.packageinstaller.common.EventResultPersister
 import com.android.packageinstaller.common.EventResultPersister.OutOfIdsException
@@ -214,6 +215,24 @@ class InstallRepository(private val context: Context) {
             return InstallAborted(
                 ABORT_REASON_POLICY, message = restriction, resultIntent = adminSupportDetailsIntent
             )
+        }
+
+        if (InstallAppWhitelistPolicy.isEnabled(context)) {
+            val whitelistedSource =
+                (callingPackage?.let {
+                    InstallAppWhitelistPolicy.isPackageWhitelisted(context, it)
+                } == true)
+                    || InstallAppWhitelistPolicy.isUidWhitelisted(context, originatingUid)
+            if (!whitelistedSource) {
+                Log.e(
+                    LOG_TAG,
+                    "Install blocked by app whitelist, pkg=$callingPackage uid=$originatingUid"
+                )
+                return InstallAborted(
+                    ABORT_REASON_POLICY,
+                    message = UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY
+                )
+            }
         }
 
         maybeRemoveInvalidInstallerPackageName(callerInfo)
