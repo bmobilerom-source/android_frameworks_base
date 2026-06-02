@@ -1,107 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Rose: editorial column — accent overlays the last minute digit on full time -->
 <LinearLayout
-    android:gravity="start|center"
-    android:layout_gravity="start|center"
-    android:orientation="vertical"
-    android:layout_width="match_parent"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    xmlns:android="http://schemas.android.com/apk/res/android">
-    
+    android:layout_gravity="center_horizontal"
+    android:gravity="start"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+
+    <TextClock
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@*android:string/config_clockFontFamily"
+        android:format12Hour="EEEE"
+        android:format24Hour="EEEE"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:textAlignment="viewStart"
+        android:textSize="40sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/summary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="@*android:string/config_clockFontFamily"
+        android:singleLine="true"
+        android:tag="secondary"
+        android:text="@string/lock_clock_summary"
+        android:textAlignment="viewStart"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
     <LinearLayout
-        android:orientation="vertical"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        
-        <TextClock
-            android:textSize="36.0dip"
-            android:textColor="@android:color/white"
-            android:fontFamily="@*android:string/config_clockFontFamily"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:textAlignment="viewStart"
-            android:format12Hour="EEEE"
-            android:format24Hour="EEEE"/>
-        
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            
-            <TextView
-                android:textSize="24sp"
-                android:textColor="@android:color/white"
-                android:id="@+id/summary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@*android:string/config_clockFontFamily"
-                android:text="𝗡𝗘𝗩𝗘𝗥 𝘚𝘌𝘛𝘛𝘓𝘌"
-                android:singleLine="true"
-                android:textAlignment="viewStart"/>
-        </LinearLayout>
-        
-        <FrameLayout
-            android:layout_gravity="start"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            
-            <TextClock
-                android:textSize="32dp"
-                android:textColor="@android:color/white"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@*android:string/config_clockFontFamily"
-                android:singleLine="true"
-                android:format12Hour="hh:mm"
-                android:format24Hour="HH:mm"/>
-
-            <TextClock
-                android:textSize="32dp"
-                android:textColor="@android:color/system_accent1_600"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@*android:string/config_clockFontFamily"
-                android:singleLine="true"
-                android:maxLength="1"
-                android:format12Hour="hh:mm"
-                android:format24Hour="HH:mm"/>
-        </FrameLayout>
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextClock
-            android:id="@+id/oos_date"
-            android:textSize="20dp"
-            android:textColor="@android:color/white"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@*android:string/config_clockFontFamily"
+            android:format12Hour="hh"
+            android:format24Hour="HH"
+            android:includeFontPadding="false"
             android:singleLine="true"
-            android:textAlignment="viewStart"
-            android:format12Hour="MMMM dd"
-            android:format24Hour="MMMM dd"/>
+            android:textSize="64sp"
+            android:textStyle="bold" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="start|center">
-                
-            <com.android.systemui.weather.WeatherImageView
-                android:id="@+id/weather_image"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@*android:string/config_clockFontFamily"
-                android:visibility="gone"
-                android:layout_marginEnd="4dp" />
+            android:fontFamily="@*android:string/config_clockFontFamily"
+            android:includeFontPadding="false"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:singleLine="true"
+            android:tag="secondary"
+            android:text=":"
+            android:textSize="52sp"
+            android:textStyle="bold" />
 
-            <com.android.systemui.weather.WeatherTextView
-                android:id="@+id/weather_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="8dp"
-                android:fontFamily="@*android:string/config_clockFontFamily"
-                android:textColor="@android:color/white"
-                android:visibility="gone"
-                android:textSize="20dp" />
-        </LinearLayout>
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@*android:string/config_clockFontFamily"
+            android:format12Hour="mm"
+            android:format24Hour="mm"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:tag="accent"
+            android:textSize="64sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextClock
+        android:id="@+id/oos_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@*android:string/config_clockFontFamily"
+        android:format12Hour="MMMM dd"
+        android:format24Hour="MMMM dd"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:tag="secondary"
+        android:textAlignment="viewStart"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="start|center_vertical"
+        android:orientation="horizontal">
+
+        <com.android.systemui.weather.WeatherImageView
+            android:id="@+id/weather_image"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="6dp"
+            android:visibility="gone" />
+
+        <com.android.systemui.weather.WeatherTextView
+            android:id="@+id/weather_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@*android:string/config_clockFontFamily"
+            android:tag="secondary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

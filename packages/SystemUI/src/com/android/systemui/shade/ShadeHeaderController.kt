@@ -72,6 +72,7 @@ import com.android.systemui.statusbar.phone.StatusOverlayHoverListenerFactory
 import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import com.android.systemui.statusbar.policy.Clock
+import com.android.systemui.statusbar.policy.CustomClockViewStub
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.NextAlarmController
 import com.android.systemui.statusbar.policy.VariableDateView
@@ -152,6 +153,7 @@ constructor(
 
     private val batteryIcon: BatteryMeterView = header.requireViewById(R.id.batteryRemainingIcon)
     private val clock: Clock = header.requireViewById(R.id.clock)
+    private val customClock: CustomClockViewStub = header.requireViewById(R.id.custom_clock)
     private val date: TextView = header.requireViewById(R.id.date)
     private val iconContainer: StatusIconContainer = header.requireViewById(R.id.statusIcons)
     private val mShadeCarrierGroup: ShadeCarrierGroup = header.requireViewById(R.id.carrier_group)
@@ -188,6 +190,7 @@ constructor(
                 updateVisibility()
             }
         }
+    private var qsClockStyleSettingsObserver: ContentObserver? = null
 
     /**
      * Whether the QQS/QS part of the shade is visible. This is particularly important in
@@ -357,6 +360,18 @@ constructor(
             val colorStateList = ColorStateList.valueOf(Color.WHITE)
             clock.setTextColor(colorStateList)
         }
+
+        loadConstraints()
+        updateCarrierGroupPadding()
+        if (isCustomClockEnabled) {
+            customClock.updateExpandedState(qsExpandedFraction)
+        }
+    }
+
+    private fun isCustomQsClockEnabled(): Boolean {
+        return Settings.System.getIntForUser(
+            context.contentResolver, "qs_header_clock_style", 2, UserHandle.USER_CURRENT
+        ) != 0
     }
 
     private fun isOnKeyguard(): Boolean {
@@ -661,6 +676,18 @@ constructor(
             headerImageSettingsObserver,
             UserHandle.USER_CURRENT
         )
+
+        qsClockStyleSettingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateQsHeaderClockDateVisibility()
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor("qs_header_clock_style"),
+            false,
+            qsClockStyleSettingsObserver,
+            UserHandle.USER_CURRENT,
+        )
     }
 
     override fun onViewDetached() {
@@ -680,6 +707,10 @@ constructor(
             context.contentResolver.unregisterContentObserver(it)
         }
         headerImageSettingsObserver = null
+        qsClockStyleSettingsObserver?.let {
+            context.contentResolver.unregisterContentObserver(it)
+        }
+        qsClockStyleSettingsObserver = null
     }
 
     // Disabled TunerService functionality
@@ -726,18 +757,27 @@ constructor(
         header
             .getConstraintSet(QQS_HEADER_CONSTRAINT)
             .load(context, resources.getXml(R.xml.qqs_header))
+        val qsHeaderXml =
+            if (isCustomQsClockEnabled()) R.xml.qs_header_custom else R.xml.qs_header
         header
             .getConstraintSet(QS_HEADER_CONSTRAINT)
-            .load(context, resources.getXml(R.xml.qs_header))
+            .load(context, resources.getXml(qsHeaderXml))
         header
             .getConstraintSet(LARGE_SCREEN_HEADER_CONSTRAINT)
             .load(context, resources.getXml(R.xml.large_screen_shade_header))
     }
 
     private fun updateCarrierGroupPadding() {
-        clock.doOnLayout {
-            val maxClockWidth =
-                (clock.width * resources.getFloat(R.dimen.qqs_expand_clock_scale)).toInt()
+        val clockView = if (isCustomQsClockEnabled()) customClock else clock
+        clockView.doOnLayout {
+            val separator =
+                resources.getDimensionPixelSize(R.dimen.qs_header_carrier_separator_width)
+            val maxClockWidth = if (isCustomQsClockEnabled()) {
+                clockView.width + separator
+            } else {
+                (clockView.width * resources.getFloat(R.dimen.qqs_expand_clock_scale)).toInt() +
+                    separator
+            }
             mShadeCarrierGroup.setPaddingRelative(maxClockWidth, 0, 0, 0)
         }
     }
@@ -851,6 +891,9 @@ constructor(
             logInstantEvent("updatePosition: $qsExpandedFraction")
             header.progress = qsExpandedFraction
             updateBatteryMode()
+            if (isCustomQsClockEnabled()) {
+                customClock.updateExpandedState(qsExpandedFraction)
+            }
         }
     }
 

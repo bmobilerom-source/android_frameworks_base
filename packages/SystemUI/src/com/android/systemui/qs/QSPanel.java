@@ -27,6 +27,7 @@ import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.ArrayMap;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -151,7 +152,9 @@ public class QSPanel extends LinearLayout {
         mContentObserver = new ContentObserver(null) {
             @Override
             public void onChange(boolean selfChange, @Nullable Uri uri) {
-                if (LineageSettings.Secure.getUriFor(
+                if (Settings.System.getUriFor("qs_header_clock_style").equals(uri)) {
+                    updatePadding();
+                } else if (LineageSettings.Secure.getUriFor(
                             LineageSettings.Secure.QS_SHOW_AUTO_BRIGHTNESS).equals(uri)
                         && mIsAutomaticBrightnessAvailable) {
                     updateViewVisibilityForTuningValue(mAutoBrightnessView,
@@ -452,9 +455,7 @@ public class QSPanel extends LinearLayout {
 
     protected void updatePadding() {
         final Resources res = mContext.getResources();
-        int paddingTop = res.getDimensionPixelSize(TileUtils.canShowQsWidgets(mContext)
-            ? R.dimen.qs_controls_padding_top
-            : R.dimen.qs_panel_padding_top);
+        int paddingTop = TileUtils.getQsPanelPaddingTop(mContext);
         int paddingBottom = res.getDimensionPixelSize(R.dimen.qs_panel_padding_bottom);
         setPaddingRelative(getPaddingStart(),
                 mSceneContainerEnabled ? 0 : paddingTop,

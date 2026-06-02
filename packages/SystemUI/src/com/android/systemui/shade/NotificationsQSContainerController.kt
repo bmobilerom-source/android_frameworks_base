@@ -16,6 +16,11 @@
 
 package com.android.systemui.shade
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -37,6 +42,7 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.navigationbar.NavigationModeController
 import com.android.systemui.plugins.qs.QS
 import com.android.systemui.plugins.qs.QSContainerController
+import com.android.systemui.qs.TileUtils
 import com.android.systemui.recents.OverviewProxyService
 import com.android.systemui.recents.OverviewProxyService.OverviewProxyListener
 import com.android.systemui.res.R
@@ -85,6 +91,8 @@ constructor(
     private var bottomCutoutInsets = 0
     private var panelMarginHorizontal = 0
     private var topMargin = 0
+
+    private var qsClockStyleObserver: ContentObserver? = null
 
     private var isGestureNavigation = true
     private var taskbarVisible = false
@@ -137,6 +145,17 @@ constructor(
 
     public override fun onViewAttached() {
         updateResources()
+        qsClockStyleObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateResources()
+            }
+        }
+        mView.context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor("qs_header_clock_style"),
+            false,
+            qsClockStyleObserver,
+            UserHandle.USER_CURRENT,
+        )
         overviewProxyService.addCallback(taskbarVisibilityListener)
         mView.setInsetsChangedListener(delayedInsetSetter)
         mView.setQSFragmentAttachedListener { qs: QS -> qs.setContainerController(this) }
@@ -145,6 +164,10 @@ constructor(
     }
 
     override fun onViewDetached() {
+        qsClockStyleObserver?.let {
+            mView.context.contentResolver.unregisterContentObserver(it)
+        }
+        qsClockStyleObserver = null
         overviewProxyService.removeCallback(taskbarVisibilityListener)
         mView.removeOnInsetsChangedListener()
         mView.removeQSFragmentAttachedListener()
@@ -195,6 +218,10 @@ constructor(
     }
 
     private fun calculateShadeHeaderHeight(): Int {
+        if (TileUtils.isCustomQsHeaderClockEnabled(mView.context)) {
+            return resources.getDimensionPixelSize(R.dimen.qs_header_height_custom)
+        }
+
         val minHeight = resources.getDimensionPixelSize(R.dimen.qs_header_height)
 
         // Following the constraints in xml/qs_header, the total needed height would be the sum of

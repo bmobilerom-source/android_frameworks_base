@@ -5,6 +5,6 @@
 -->
 <resources>
     <!-- Summary line under weekday in custom lock clock presentation -->
-    <string name="lock_clock_summary">bASHA mOBILE</string>
+    <string name="lock_clock_summary">LineageOS</string>
 
 </resources>

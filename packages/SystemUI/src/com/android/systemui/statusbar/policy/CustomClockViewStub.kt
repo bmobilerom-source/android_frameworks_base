@@ -38,6 +38,9 @@ class CustomClockViewStub @JvmOverloads constructor(
     private var currentClockView: View? = null
     private var clockStyle = 0
 
+    /** Horizontal compression for chip style when QS is expanded (1.0 = QQS, 0.9 = full QS). */
+    private var chipExpandedWidthScale = 1f
+
     init {
         settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
@@ -67,6 +70,41 @@ class CustomClockViewStub @JvmOverloads constructor(
         }
         visibility = if (clockStyle == 0) View.GONE else View.VISIBLE
         currentClockView?.visibility = if (clockStyle == 0) View.GONE else View.VISIBLE
+        applyChipExpandedWidthScale()
+    }
+
+    /**
+     * Chip clock is wider than other styles; compress it horizontally by 10% when QS expands.
+     * [expandedFraction] is 0 (QQS) .. 1 (fully expanded QS).
+     */
+    fun updateExpandedState(expandedFraction: Float) {
+        val targetScale = if (clockStyle == CHIP_CLOCK_STYLE) {
+            val t = ((expandedFraction - 0.5f) / 0.5f).coerceIn(0f, 1f)
+            1f - (0.1f * t)
+        } else {
+            1f
+        }
+        if (chipExpandedWidthScale == targetScale) return
+        chipExpandedWidthScale = targetScale
+        applyChipExpandedWidthScale()
+    }
+
+    private fun applyChipExpandedWidthScale() {
+        val view = currentClockView ?: return
+        if (clockStyle != CHIP_CLOCK_STYLE) {
+            view.scaleX = 1f
+            return
+        }
+        val applyScale = {
+            view.pivotX = 0f
+            view.pivotY = view.height / 2f
+            view.scaleX = chipExpandedWidthScale
+        }
+        if (view.height > 0) {
+            applyScale()
+        } else {
+            view.post { applyScale() }
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -82,5 +120,9 @@ class CustomClockViewStub @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         context.contentResolver.unregisterContentObserver(settingsObserver)
+    }
+
+    companion object {
+        private const val CHIP_CLOCK_STYLE = 1
     }
 }

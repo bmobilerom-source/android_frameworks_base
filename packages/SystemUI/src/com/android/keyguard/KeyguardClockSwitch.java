@@ -237,15 +237,24 @@ public class KeyguardClockSwitch extends RelativeLayout {
         }
         
         
-        // Hide AOSP clocks on initialization when custom clock is enabled
-        if (mSmallClockFrame != null) {
-            mSmallClockFrame.setVisibility(GONE);
-        }
-        if (mLargeClockFrame != null) {
-            mLargeClockFrame.setVisibility(GONE);
-        }
+        // Hide AOSP clocks only when a custom lockscreen clock style is selected.
+        updateAospClockFrameVisibility();
         
         onConfigChanged();
+    }
+
+    private boolean isCustomLockscreenClockEnabled() {
+        return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style", 0) != 0;
+    }
+
+    private void updateAospClockFrameVisibility() {
+        final int visibility = isCustomLockscreenClockEnabled() ? GONE : VISIBLE;
+        if (mSmallClockFrame != null) {
+            mSmallClockFrame.setVisibility(visibility);
+        }
+        if (mLargeClockFrame != null) {
+            mLargeClockFrame.setVisibility(visibility);
+        }
     }
 
     @Override
@@ -421,12 +430,7 @@ public class KeyguardClockSwitch extends RelativeLayout {
             mSmallClockFrame.setTranslationY(statusAreaYTranslation);
             
             // Hide AOSP clocks when custom clock is enabled
-            if (mSmallClockFrame != null) {
-                mSmallClockFrame.setVisibility(GONE);
-            }
-            if (mLargeClockFrame != null) {
-                mLargeClockFrame.setVisibility(GONE);
-            }
+            updateAospClockFrameVisibility();
             return;
         }
 

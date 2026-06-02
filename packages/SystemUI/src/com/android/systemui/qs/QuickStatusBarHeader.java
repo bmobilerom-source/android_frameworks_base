@@ -213,7 +213,10 @@ public class QuickStatusBarHeader extends FrameLayout
             qsControlsLp.topMargin = qqsMarginTop;
             mQSControlLayout.setLayoutParams(qsControlsLp);
 
-            float qqsExpandY = resources.getDimensionPixelSize(R.dimen.qs_header_height)
+            int headerHeight = TileUtils.isCustomQsHeaderClockEnabled(mContext)
+                    ? resources.getDimensionPixelSize(R.dimen.qs_header_height_custom)
+                    : resources.getDimensionPixelSize(R.dimen.qs_header_height);
+            float qqsExpandY = headerHeight
                                 + resources.getDimensionPixelSize(R.dimen.qs_controls_top_margin)
                                 - qqsMarginTop;
             TouchAnimator.Builder builderP = new TouchAnimator.Builder()
