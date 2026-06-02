@@ -221,11 +221,6 @@ private fun DynamicIslandComposeContent(
                             )
                         }
                         .then(tapModifier)
-                        .shadow(
-                            elevation = 12.dp,
-                            shape = RoundedCornerShape(radius),
-                            clip = false,
-                        )
                         .then(
                             if (isExpanded) {
                                 Modifier
@@ -236,8 +231,12 @@ private fun DynamicIslandComposeContent(
                                 Modifier.width(width).height(height)
                             },
                         )
-                        .clip(RoundedCornerShape(radius))
-                        .background(pillBackground)
+                        .shadow(
+                            elevation = if (isExpanded) 8.dp else 12.dp,
+                            shape = RoundedCornerShape(radius),
+                            clip = true,
+                        )
+                        .background(pillBackground, RoundedCornerShape(radius))
                         .then(islandPriorityBorder(state, colorScheme, radius))
                         .semantics {
                             contentDescription =
@@ -408,6 +407,7 @@ private fun CompactIslandContent(
     when (content.type) {
         IslandContentType.CALL -> CallCompactContent(content, contentColor)
         IslandContentType.MEDIA -> MediaCompactContent(content, contentColor, onDismiss)
+        IslandContentType.BATTERY -> BatteryCompactContent(content, contentColor, onDismiss)
         else ->
             Row(
                 modifier =
@@ -471,6 +471,44 @@ private fun MediaCompactContent(
             cornerRadius = if (content.albumArtDrawable != null) 6.dp else 10.dp,
         )
         Column(modifier = Modifier.widthIn(max = 180.dp)) {
+            Text(
+                text = content.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = contentColor,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            if (content.compactSubtitle.isNotEmpty()) {
+                Text(
+                    text = content.compactSubtitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = contentColor.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryCompactContent(
+    content: IslandContent,
+    contentColor: Color,
+    onDismiss: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = onDismiss,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(modifier = Modifier.widthIn(max = 200.dp)) {
             Text(
                 text = content.title,
                 maxLines = 1,
