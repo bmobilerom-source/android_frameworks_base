@@ -83,6 +83,7 @@ object CombinedShadeHeadersConstraintManagerImpl : CombinedShadeHeadersConstrain
                 setGuidelineBegin(centerStart, offsetFromEdge)
                 setGuidelineEnd(centerEnd, offsetFromEdge)
                 connect(R.id.date, ConstraintSet.END, centerStart, ConstraintSet.START)
+                connect(R.id.custom_clock, ConstraintSet.END, centerStart, ConstraintSet.START)
                 connect(
                     R.id.shade_header_system_icons,
                     ConstraintSet.START,
@@ -96,11 +97,14 @@ object CombinedShadeHeadersConstraintManagerImpl : CombinedShadeHeadersConstrain
                     ConstraintSet.END
                 )
                 constrainedWidth(R.id.date, true)
+                constrainedWidth(R.id.custom_clock, true)
                 constrainedWidth(R.id.shade_header_system_icons, true)
             },
             qsConstraintsChanges = {
                 setGuidelineBegin(centerStart, offsetFromEdge)
                 setGuidelineEnd(centerEnd, offsetFromEdge)
+                connect(R.id.custom_clock, ConstraintSet.END, centerStart, ConstraintSet.START)
+                constrainedWidth(R.id.custom_clock, true)
                 connect(
                     R.id.privacy_container,
                     ConstraintSet.START,

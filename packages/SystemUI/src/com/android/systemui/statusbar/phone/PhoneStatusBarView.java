@@ -413,10 +413,13 @@ public class PhoneStatusBarView extends FrameLayout implements Callbacks {
                 getPaddingBottom());
 
         // Apply negative paddings to centered area layout so that we'll actually be on the center.
+        View centeredArea = findViewById(R.id.centered_area);
+        if (centeredArea == null) {
+            return;
+        }
         Display display = getDisplay();
         final int winRotation = display != null ? display.getRotation() : Surface.ROTATION_0;
-        LayoutParams centeredAreaParams =
-                (LayoutParams) findViewById(R.id.centered_area).getLayoutParams();
+        LayoutParams centeredAreaParams = (LayoutParams) centeredArea.getLayoutParams();
         centeredAreaParams.leftMargin =
                 winRotation == Surface.ROTATION_0 ? -insets.left : 0;
         centeredAreaParams.rightMargin =

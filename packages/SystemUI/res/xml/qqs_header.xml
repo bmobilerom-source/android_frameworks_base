@@ -32,6 +32,8 @@
             app:layout_constraintEnd_toStartOf="@id/date"
             app:layout_constraintHorizontal_bias="0"
             app:layout_constraintHorizontal_chainStyle="packed"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintWidth_max="@dimen/qs_header_custom_clock_max_width"
         />
     </Constraint>
 

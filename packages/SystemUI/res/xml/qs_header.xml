@@ -39,12 +39,15 @@
             android:layout_width="wrap_content"
             android:layout_height="@dimen/large_screen_shade_header_min_height"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/privacy_container"
+            app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="@id/carrier_group"
+            app:layout_constraintEnd_toStartOf="@id/center_left"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintHorizontal_bias="0"
         />
         <Transform
-            android:scaleX="@dimen/qqs_expand_clock_scale"
-            android:scaleY="@dimen/qqs_expand_clock_scale"
+            android:scaleX="@dimen/qqs_expand_custom_clock_scale"
+            android:scaleY="@dimen/qqs_expand_custom_clock_scale"
             />
     </Constraint>
 
@@ -83,12 +86,14 @@
         <Layout
             android:layout_width="0dp"
             android:layout_height="@dimen/large_screen_shade_header_min_height"
+            android:layout_marginStart="8dp"
             app:layout_constraintWidth_min="48dp"
             app:layout_constraintWidth_default="wrap"
-            app:layout_constraintStart_toStartOf="@id/clock"
+            app:layout_constraintStart_toEndOf="@id/clock_end_barrier"
             app:layout_constraintTop_toBottomOf="@id/privacy_container"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintBottom_toTopOf="@id/batteryRemainingIcon"
+            app:layout_constrainedWidth="true"
             />
         <PropertySet
             android:alpha="1"

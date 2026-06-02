@@ -687,6 +687,12 @@
     <dimen name="qqs_layout_margin_top">16dp</dimen>
     <dimen name="qqs_layout_padding_bottom">24dp</dimen>
     <item name="qqs_expand_clock_scale" format="float" type="dimen">2.57</item>
+    <item name="qqs_expand_custom_clock_scale" format="float" type="dimen">3.15</item>
+    <dimen name="qs_header_custom_clock_max_width">220dp</dimen>
+    <!-- Extra top margin for custom QS clocks when window insets under-report the cutout -->
+    <dimen name="qs_header_notch_margin_min">0dp</dimen>
+    <!-- Pivot for QS header clock scale animation (expanded QS); raised on notched devices via overlay -->
+    <dimen name="qs_header_custom_clock_pivot_y">24dp</dimen>
 
     <!-- Most of the time it should be the same as notification_side_paddings as it's vertically
          aligned with notifications. The exception is split shade when this value becomes
@@ -732,6 +738,8 @@
     <dimen name="qs_header_carrier_separator_width">6dp</dimen>
     <dimen name="qs_carrier_margin_width">4dp</dimen>
     <dimen name="qs_header_height">120dp</dimen>
+    <!-- Compact header when custom QS clocks are enabled (no extra date row reservation). -->
+    <dimen name="qs_header_height_custom">88dp</dimen>
     <dimen name="qs_header_row_min_height">48dp</dimen>
 
     <dimen name="qs_header_non_clickable_element_height">24sp</dimen>

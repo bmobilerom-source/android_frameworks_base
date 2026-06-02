@@ -23,13 +23,14 @@
             android:tag="text1|nolineheight"
             android:textAlignment="center"
             android:textColor="@android:color/white"
-            android:textSize="18dp" />
+            android:textSize="24sp"
+            android:textStyle="normal" />
 
         <TextClock
             android:id="@+id/clock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
             android:format12Hour="hh:mm"
             android:format24Hour="HH:mm"
             android:gravity="center"
@@ -37,6 +38,7 @@
             android:tag="text1"
             android:textAlignment="center"
             android:textColor="@android:color/white"
-            android:textSize="28dp" />
+            android:textSize="68sp"
+            android:textStyle="normal" />
     </LinearLayout>
 </LinearLayout>

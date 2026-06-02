@@ -23,7 +23,9 @@ import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
+import android.util.Log;
 import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -39,6 +41,8 @@ import com.android.systemui.Dependency;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
 
 public class ClockStyle extends RelativeLayout {
+
+    private static final String TAG = "ClockStyle";
 
     private static final int[] CLOCK_LAYOUTS = {
             0,
@@ -60,16 +64,18 @@ public class ClockStyle extends RelativeLayout {
     private View currentClockView;
     private RelativeLayout mClockFrame;
     private int mClockStyle;
-    private int mClockPosition;
+    private int mClockPosition = 1; // Center-only for now.
 
-    private final ContentObserver mClockStyleObserver = new ContentObserver(new Handler()) {
+    private final ContentObserver mClockStyleObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override
         public void onChange(boolean selfChange, Uri uri) {
             updateClockStyle();
         }
     };
 
-    private final ContentObserver mClockPositionObserver = new ContentObserver(new Handler()) {
+    private final ContentObserver mClockPositionObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override
         public void onChange(boolean selfChange, Uri uri) {
             updateClockPosition();
@@ -86,7 +92,7 @@ public class ClockStyle extends RelativeLayout {
     // Burn-in protection
     private static final int BURN_IN_PROTECTION_INTERVAL = 10000; // 10 seconds
     private static final int BURN_IN_PROTECTION_MAX_SHIFT = 4; // 4 pixels
-    private final Handler mBurnInProtectionHandler = new Handler();
+    private final Handler mBurnInProtectionHandler = new Handler(Looper.getMainLooper());
     private int mCurrentShiftX = 0;
     private int mCurrentShiftY = 0;
 
@@ -141,20 +147,23 @@ public class ClockStyle extends RelativeLayout {
         mKeyguardManager = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
 
         mStatusBarStateController = Dependency.get(StatusBarStateController.class);
-        mStatusBarStateController.addCallback(mStatusBarStateListener);
-        mStatusBarStateListener.onDozingChanged(mStatusBarStateController.isDozing());
+        if (mStatusBarStateController != null) {
+            mStatusBarStateController.addCallback(mStatusBarStateListener);
+            mStatusBarStateListener.onDozingChanged(mStatusBarStateController.isDozing());
+        }
 
-        // Register content observers for clock style and position changes
+        // Register content observer for clock style changes.
         mContext.getContentResolver().registerContentObserver(
             Settings.Secure.getUriFor(CLOCK_STYLE_KEY),
             false,
             mClockStyleObserver
         );
-        mContext.getContentResolver().registerContentObserver(
-            Settings.Secure.getUriFor("clock_position"),
-            false,
-            mClockPositionObserver
-        );
+        // Center-only lockscreen clocks for now: disable position observer.
+        // mContext.getContentResolver().registerContentObserver(
+        //     Settings.Secure.getUriFor("clock_position"),
+        //     false,
+        //     mClockPositionObserver
+        // );
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -169,15 +178,19 @@ public class ClockStyle extends RelativeLayout {
         super.onFinishInflate();
         mClockFrame = findViewById(R.id.clock_frame);
         updateClockStyle();
-        updateClockPosition();
+        // Center-only lockscreen clocks for now.
+        // updateClockPosition();
     }
     
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        mStatusBarStateController.removeCallback(mStatusBarStateListener);
+        if (mStatusBarStateController != null) {
+            mStatusBarStateController.removeCallback(mStatusBarStateListener);
+        }
         mContext.getContentResolver().unregisterContentObserver(mClockStyleObserver);
-        mContext.getContentResolver().unregisterContentObserver(mClockPositionObserver);
+        // Center-only lockscreen clocks for now.
+        // mContext.getContentResolver().unregisterContentObserver(mClockPositionObserver);
         mBurnInProtectionHandler.removeCallbacks(mBurnInProtectionRunnable);
         mContext.unregisterReceiver(mScreenReceiver);
     }
@@ -231,13 +244,13 @@ public class ClockStyle extends RelativeLayout {
     }
 
     private void updateClockPosition() {
-        mClockPosition = Settings.Secure.getInt(mContext.getContentResolver(), "clock_position", 1);
-
-        if (mClockPosition < 0 || mClockPosition > 2) {
-            mClockPosition = 1;
-            Settings.Secure.putInt(mContext.getContentResolver(), "clock_position", 1);
-        }
-
+        // Center-only lockscreen clocks for now.
+        // mClockPosition = Settings.Secure.getInt(mContext.getContentResolver(), "clock_position", 1);
+        // if (mClockPosition < 0 || mClockPosition > 2) {
+        //     mClockPosition = 1;
+        //     Settings.Secure.putInt(mContext.getContentResolver(), "clock_position", 1);
+        // }
+        mClockPosition = 1;
         updateClockView();
     }
 
@@ -250,16 +263,36 @@ public class ClockStyle extends RelativeLayout {
             currentClockView = null;
         }
         if (mClockStyle > 0 && mClockStyle < CLOCK_LAYOUTS.length) {
-            ViewStub stub = new ViewStub(mContext);
-            stub.setId(R.id.clock_view_stub);
-            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mClockFrame.addView(stub, lp);
-            stub.setLayoutResource(CLOCK_LAYOUTS[mClockStyle]);
-            currentClockView = stub.inflate();
-            int gravity = getGravityForPosition(mClockPosition);
-            if (currentClockView instanceof LinearLayout) {
-                ((LinearLayout) currentClockView).setGravity(gravity);
+            try {
+                ViewStub stub = new ViewStub(mContext);
+                stub.setId(R.id.clock_view_stub);
+                RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                mClockFrame.addView(stub, lp);
+                stub.setLayoutResource(CLOCK_LAYOUTS[mClockStyle]);
+                currentClockView = stub.inflate();
+                int gravity = getGravityForPosition(mClockPosition);
+                if (currentClockView instanceof LinearLayout) {
+                    ((LinearLayout) currentClockView).setGravity(gravity);
+                }
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to inflate lockscreen clock style " + mClockStyle, e);
+                mClockStyle = DEFAULT_STYLE;
+                Settings.Secure.putInt(
+                        mContext.getContentResolver(), CLOCK_STYLE_KEY, DEFAULT_STYLE);
+                try {
+                    ViewStub stub = new ViewStub(mContext);
+                    RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    mClockFrame.addView(stub, lp);
+                    stub.setLayoutResource(CLOCK_LAYOUTS[DEFAULT_STYLE]);
+                    currentClockView = stub.inflate();
+                } catch (RuntimeException fallback) {
+                    Log.e(TAG, "Failed to inflate fallback lockscreen clock", fallback);
+                    currentClockView = null;
+                }
             }
         }
         onTimeChanged();

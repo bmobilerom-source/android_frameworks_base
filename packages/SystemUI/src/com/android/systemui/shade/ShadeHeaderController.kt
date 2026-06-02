@@ -152,6 +152,7 @@ constructor(
 
     private val batteryIcon: BatteryMeterView = header.requireViewById(R.id.batteryRemainingIcon)
     private val clock: Clock = header.requireViewById(R.id.clock)
+    private val customClock: View = header.requireViewById(R.id.custom_clock)
     private val date: TextView = header.requireViewById(R.id.date)
     private val iconContainer: StatusIconContainer = header.requireViewById(R.id.statusIcons)
     private val mShadeCarrierGroup: ShadeCarrierGroup = header.requireViewById(R.id.carrier_group)
@@ -182,6 +183,7 @@ constructor(
     private var headerMachine: StatusBarHeaderMachine? = null
     private var headerObserver: StatusBarHeaderMachine.IStatusBarHeaderMachineObserver? = null
     private var headerImageSettingsObserver: ContentObserver? = null
+    private var qsClockStyleObserver: ContentObserver? = null
         set(value) {
             if (field != value) {
                 field = value
@@ -357,6 +359,7 @@ constructor(
             val colorStateList = ColorStateList.valueOf(Color.WHITE)
             clock.setTextColor(colorStateList)
         }
+        updateCarrierGroupPadding()
     }
 
     private fun isOnKeyguard(): Boolean {
@@ -661,6 +664,26 @@ constructor(
             headerImageSettingsObserver,
             UserHandle.USER_CURRENT
         )
+
+        qsClockStyleObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateQsHeaderClockDateVisibility()
+                updateCarrierGroupPadding()
+                updateQQSPaddings()
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor("qs_header_clock_style"),
+            false,
+            qsClockStyleObserver,
+            UserHandle.USER_CURRENT,
+        )
+
+        customClock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateCarrierGroupPadding()
+        }
+        customClock.pivotY =
+            resources.getDimension(R.dimen.qs_header_custom_clock_pivot_y)
     }
 
     override fun onViewDetached() {
@@ -680,6 +703,10 @@ constructor(
             context.contentResolver.unregisterContentObserver(it)
         }
         headerImageSettingsObserver = null
+        qsClockStyleObserver?.let {
+            context.contentResolver.unregisterContentObserver(it)
+        }
+        qsClockStyleObserver = null
     }
 
     // Disabled TunerService functionality
@@ -734,10 +761,34 @@ constructor(
             .load(context, resources.getXml(R.xml.large_screen_shade_header))
     }
 
+    private fun isCustomQsClockEnabled(): Boolean {
+        return Settings.System.getIntForUser(
+            context.contentResolver,
+            "qs_header_clock_style",
+            2,
+            UserHandle.USER_CURRENT,
+        ) != 0
+    }
+
+    private fun qsClockExpandScale(): Float {
+        return if (isCustomQsClockEnabled()) {
+            resources.getFloat(R.dimen.qqs_expand_custom_clock_scale)
+        } else {
+            resources.getFloat(R.dimen.qqs_expand_clock_scale)
+        }
+    }
+
     private fun updateCarrierGroupPadding() {
-        clock.doOnLayout {
-            val maxClockWidth =
-                (clock.width * resources.getFloat(R.dimen.qqs_expand_clock_scale)).toInt()
+        val clockView = if (isCustomQsClockEnabled()) customClock else clock
+        clockView.doOnLayout {
+            val separator =
+                resources.getDimensionPixelSize(R.dimen.qs_header_carrier_separator_width)
+            // Custom clocks are scaled visually in MotionLayout; layout width is not scaled.
+            val maxClockWidth = if (isCustomQsClockEnabled()) {
+                clockView.width + separator
+            } else {
+                (clockView.width * qsClockExpandScale()).toInt() + separator
+            }
             mShadeCarrierGroup.setPaddingRelative(maxClockWidth, 0, 0, 0)
         }
     }
@@ -778,6 +829,7 @@ constructor(
         view.setPadding(view.paddingLeft, sbInsets.top, view.paddingRight, view.paddingBottom)
         view.updateAllConstraints(changes)
         updateBatteryMode()
+        updateQQSPaddings()
     }
 
     private fun updateBatteryMode() {
@@ -918,6 +970,14 @@ constructor(
             clockPaddingEnd,
             clock.paddingBottom,
         )
+        customClock.setPaddingRelative(
+            clockPaddingStart,
+            customClock.paddingTop,
+            clockPaddingEnd,
+            customClock.paddingBottom,
+        )
+        customClock.pivotY =
+            resources.getDimension(R.dimen.qs_header_custom_clock_pivot_y)
     }
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {

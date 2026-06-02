@@ -20,7 +20,9 @@ import android.content.Context;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
 
@@ -41,6 +43,7 @@ public class ClockController {
     private static final int CLOCK_POSITION_LEFT = 2;
 
     private Context mContext;
+    private View mStatusBar;
     private Clock mActiveClock, mCenterClock, mLeftClock, mRightClock;
 
     private int mClockPosition;
@@ -48,12 +51,13 @@ public class ClockController {
 
     public ClockController(Context context, View statusBar) {
         mContext = context;
+        mStatusBar = statusBar;
 
         mCenterClock = statusBar.findViewById(R.id.clock_center);
         mLeftClock = statusBar.findViewById(R.id.clock);
         mRightClock = statusBar.findViewById(R.id.clock_right);
 
-        mActiveClock = mLeftClock;
+        mActiveClock = firstAvailableClock(mLeftClock, mCenterClock, mRightClock);
 
         Uri iconHideList = Settings.Secure.getUriFor(StatusBarIconController.ICON_HIDE_LIST);
         Uri statusBarClock = LineageSettings.System.getUriFor(
@@ -77,42 +81,90 @@ public class ClockController {
                 contentObserver);
         contentObserver.onChange(true, iconHideList);
         contentObserver.onChange(true, statusBarClock);
+        updateCenteredAreaGravity();
     }
 
     public Clock getClock() {
         switch (mClockPosition) {
             case CLOCK_POSITION_RIGHT:
-                return mRightClock;
+                return firstAvailableClock(mRightClock, mLeftClock, mCenterClock);
             case CLOCK_POSITION_CENTER:
-                return mCenterClock;
+                return firstAvailableClock(mCenterClock, mLeftClock, mRightClock);
             case CLOCK_POSITION_LEFT:
             default:
-                return mLeftClock;
+                return firstAvailableClock(mLeftClock, mCenterClock, mRightClock);
         }
+    }
+
+    private static Clock firstAvailableClock(Clock primary, Clock secondary, Clock tertiary) {
+        if (primary != null) {
+            return primary;
+        }
+        if (secondary != null) {
+            return secondary;
+        }
+        return tertiary;
     }
 
     private void updateActiveClock() {
         mContext.getMainExecutor().execute(() -> {
-            mActiveClock.setClockVisibleByUser(false);
-            removeDarkReceiver();
-            mActiveClock = getClock();
-            mActiveClock.setClockVisibleByUser(true);
+            final Clock nextClock = getClock();
+            if (nextClock == null) {
+                return;
+            }
+            if (mActiveClock != null) {
+                mActiveClock.setClockVisibleByUser(false);
+                removeDarkReceiver();
+            }
+            mActiveClock = nextClock;
+            if (mLeftClock != null && mLeftClock != mActiveClock) {
+                mLeftClock.setClockVisibleByUser(false);
+            }
+            if (mCenterClock != null && mCenterClock != mActiveClock) {
+                mCenterClock.setClockVisibleByUser(false);
+            }
+            if (mRightClock != null && mRightClock != mActiveClock) {
+                mRightClock.setClockVisibleByUser(false);
+            }
             addDarkReceiver();
 
             // Override any previous setting
             mActiveClock.setClockVisibleByUser(!mDenyListed);
+            updateCenteredAreaGravity();
         });
     }
 
+    /**
+     * On tall center-cutout devices (e.g. crosshatch / Pixel 3 XL) the clock must sit in the
+     * bottom of the status bar band, not at the top of {@code centered_area} where the notch is.
+     */
+    private void updateCenteredAreaGravity() {
+        View centeredArea = mStatusBar.findViewById(R.id.centered_area);
+        if (!(centeredArea instanceof LinearLayout)) {
+            return;
+        }
+        LinearLayout area = (LinearLayout) centeredArea;
+        int gravity = mClockPosition == CLOCK_POSITION_CENTER
+                ? (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL)
+                : (Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        area.setGravity(gravity);
+    }
+
     public void addDarkReceiver() {
-        Dependency.get(DarkIconDispatcher.class).addDarkReceiver(mActiveClock);
+        if (mActiveClock != null) {
+            Dependency.get(DarkIconDispatcher.class).addDarkReceiver(mActiveClock);
+        }
     }
 
     public void removeDarkReceiver() {
-        Dependency.get(DarkIconDispatcher.class).removeDarkReceiver(mActiveClock);
+        if (mActiveClock != null) {
+            Dependency.get(DarkIconDispatcher.class).removeDarkReceiver(mActiveClock);
+        }
     }
 
     public void onDensityOrFontScaleChanged() {
-        mActiveClock.onDensityOrFontScaleChanged();
+        if (mActiveClock != null) {
+            mActiveClock.onDensityOrFontScaleChanged();
+        }
     }
 }

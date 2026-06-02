@@ -16,6 +16,11 @@
 
 package com.android.systemui.shade
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -86,6 +91,8 @@ constructor(
     private var panelMarginHorizontal = 0
     private var topMargin = 0
 
+    private var qsClockStyleObserver: ContentObserver? = null
+
     private var isGestureNavigation = true
     private var taskbarVisible = false
     private val taskbarVisibilityListener: OverviewProxyListener =
@@ -137,6 +144,17 @@ constructor(
 
     public override fun onViewAttached() {
         updateResources()
+        qsClockStyleObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateResources()
+            }
+        }
+        mView.context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor("qs_header_clock_style"),
+            false,
+            qsClockStyleObserver,
+            UserHandle.USER_CURRENT,
+        )
         overviewProxyService.addCallback(taskbarVisibilityListener)
         mView.setInsetsChangedListener(delayedInsetSetter)
         mView.setQSFragmentAttachedListener { qs: QS -> qs.setContainerController(this) }
@@ -145,6 +163,10 @@ constructor(
     }
 
     override fun onViewDetached() {
+        qsClockStyleObserver?.let {
+            mView.context.contentResolver.unregisterContentObserver(it)
+        }
+        qsClockStyleObserver = null
         overviewProxyService.removeCallback(taskbarVisibilityListener)
         mView.removeOnInsetsChangedListener()
         mView.removeQSFragmentAttachedListener()
@@ -195,8 +217,11 @@ constructor(
     }
 
     private fun calculateShadeHeaderHeight(): Int {
-        val minHeight = resources.getDimensionPixelSize(R.dimen.qs_header_height)
+        if (isCustomQsHeaderClockEnabled()) {
+            return resources.getDimensionPixelSize(R.dimen.qs_header_height_custom)
+        }
 
+        val minHeight = resources.getDimensionPixelSize(R.dimen.qs_header_height)
         // Following the constraints in xml/qs_header, the total needed height would be the sum of
         // 1. privacy_container height (R.dimen.large_screen_shade_header_min_height)
         // 2. carrier_group height (R.dimen.large_screen_shade_header_min_height)
@@ -205,6 +230,15 @@ constructor(
             2 * resources.getDimensionPixelSize(R.dimen.large_screen_shade_header_min_height) +
                 resources.getDimensionPixelSize(R.dimen.new_qs_header_non_clickable_element_height)
         return estimatedHeight.coerceAtLeast(minHeight)
+    }
+
+    private fun isCustomQsHeaderClockEnabled(): Boolean {
+        return Settings.System.getIntForUser(
+            mView.context.contentResolver,
+            "qs_header_clock_style",
+            2,
+            UserHandle.USER_CURRENT,
+        ) != 0
     }
 
     override fun setCustomizerAnimating(animating: Boolean) {
