@@ -17,11 +17,14 @@ package com.android.systemui.lockscreen
 
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
+import android.database.ContentObserver
 import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.KeyEvent
@@ -49,6 +52,7 @@ import kotlinx.coroutines.flow.*
 
 object LockScreenWidgetsController {
     private val viewControllers = mutableMapOf<View, ViewController>()
+    private const val DEFAULT_WIDGET_EXTRAS = "RINGER,TORCH,MEDIA,TIMER,QRSCANNER"
 
     fun addView(view: View) {
         if (viewControllers.containsKey(view)) return
@@ -73,6 +77,14 @@ object LockScreenWidgetsController {
         private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         data class WidgetSettings(val settings: String, val isEnabled: Boolean)
         private val widgetsFlow = MutableStateFlow(getCurrentWidgetSettings())
+        private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                val newSettings = getCurrentWidgetSettings()
+                if (widgetsFlow.value != newSettings) {
+                    widgetsFlow.value = newSettings
+                }
+            }
+        }
 
         private var darkColor = 0
         private var darkColorActive = 0
@@ -91,6 +103,18 @@ object LockScreenWidgetsController {
 
         fun init() {
             observeWidgetSettings()
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor("lockscreen_widgets_extras"),
+                false,
+                settingsObserver,
+                UserHandle.USER_CURRENT
+            )
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor("lockscreen_widgets_enabled"),
+                false,
+                settingsObserver,
+                UserHandle.USER_CURRENT
+            )
             runCatching {
                 cameraId = cameraManager.cameraIdList.firstOrNull()
             }
@@ -103,6 +127,7 @@ object LockScreenWidgetsController {
         }
         
         fun deInit() {
+            context.contentResolver.unregisterContentObserver(settingsObserver)
             clearCallbacks()
             scope.cancel()
         }
@@ -134,9 +159,9 @@ object LockScreenWidgetsController {
         private fun getCurrentWidgetSettings(): WidgetSettings {
             val settings = Settings.System.getStringForUser(
                 context.contentResolver, "lockscreen_widgets_extras", UserHandle.USER_CURRENT
-            ) ?: ""
+            ) ?: DEFAULT_WIDGET_EXTRAS
             val isEnabled = Settings.System.getIntForUser(
-                context.contentResolver, "lockscreen_widgets_enabled", 0, UserHandle.USER_CURRENT
+                context.contentResolver, "lockscreen_widgets_enabled", 1, UserHandle.USER_CURRENT
             ) == 1
             return WidgetSettings(settings, isEnabled)
         }
@@ -144,7 +169,7 @@ object LockScreenWidgetsController {
         fun updateWidgetViews() {
             val widgetsSetting = Settings.System.getStringForUser(
                 context.contentResolver, "lockscreen_widgets_extras", UserHandle.USER_CURRENT
-            )
+            ) ?: DEFAULT_WIDGET_EXTRAS
             
             mainWidgets.clear()
             widgetsSetting?.split(",")
@@ -185,7 +210,7 @@ object LockScreenWidgetsController {
 
         fun updateContainerVisibility() {
             val enabled = Settings.System.getIntForUser(
-                context.contentResolver, "lockscreen_widgets_enabled", 0, UserHandle.USER_CURRENT
+                context.contentResolver, "lockscreen_widgets_enabled", 1, UserHandle.USER_CURRENT
             ) == 1
             val hasWidgets = mainWidgets.isNotEmpty()
             val lockscreenWidgetsEnabled = hasWidgets && enabled

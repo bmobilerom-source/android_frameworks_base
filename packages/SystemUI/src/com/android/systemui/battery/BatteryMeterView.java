@@ -148,7 +148,7 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
         setupLayoutTransition();
 
         mBatteryIconView = new ImageView(context);
-        if (newStatusBarIcons()) {
+        if (newStatusBarIcons() && getBatteryStyle() == BATTERY_STYLE_PORTRAIT) {
             mUnifiedBattery = BatteryLayersDrawable.Companion
                     .newBatteryDrawable(context, mUnifiedBatteryState);
             mBatteryIconView.setImageDrawable(mUnifiedBattery);
@@ -161,12 +161,9 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
             addView(mBatteryIconView, mlp);
         } else {
             updateDrawable();
+            Pair<Integer, Integer> dimensions = getBatteryDimensions(getBatteryStyle());
             final MarginLayoutParams mlp = new MarginLayoutParams(
-                    getBatteryStyle() == BATTERY_STYLE_PORTRAIT ?
-                    getResources().getDimensionPixelSize(R.dimen.status_bar_battery_icon_width) :
-                    getResources().getDimensionPixelSize(
-                    R.dimen.status_bar_battery_icon_circle_width),
-                    getResources().getDimensionPixelSize(R.dimen.status_bar_battery_icon_height));
+                    dimensions.first, dimensions.second);
             mlp.setMargins(0, 0, 0,
                     getResources().getDimensionPixelOffset(R.dimen.battery_margin_bottom));
             addView(mBatteryIconView, mlp);
@@ -565,7 +562,7 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
     }
 
     void updateShowPercent() {
-        if (!newStatusBarIcons()) {
+        if (!newStatusBarIcons() || usesCustomBatteryDrawable()) {
             updateShowPercentLegacy();
             return;
         }
@@ -671,7 +668,7 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
     }
 
     void scaleBatteryMeterViews() {
-        if (!newStatusBarIcons()) {
+        if (!newStatusBarIcons() || usesCustomBatteryDrawable()) {
             scaleBatteryMeterViewsLegacy();
             return;
         }
@@ -812,6 +809,12 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
         return LineageSettings.System.getIntForUser(getContext().getContentResolver(),
                 LineageSettings.System.STATUS_BAR_BATTERY_STYLE, BATTERY_STYLE_PORTRAIT,
                 UserHandle.USER_CURRENT);
+    }
+
+    /** Lineage custom styles use SettingsLib drawables instead of the unified A15 icon. */
+    private boolean usesCustomBatteryDrawable() {
+        final int style = getBatteryStyle();
+        return style != BATTERY_STYLE_PORTRAIT;
     }
 
     @Override

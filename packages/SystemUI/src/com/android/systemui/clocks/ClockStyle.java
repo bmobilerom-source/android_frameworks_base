@@ -47,7 +47,8 @@ public class ClockStyle extends RelativeLayout {
             R.layout.keyguard_clock_simple,
             R.layout.keyguard_clock_ide,
             R.layout.keyguard_clock_miui,
-            R.layout.keyguard_clock_moto
+            R.layout.keyguard_clock_moto,
+            R.layout.keyguard_clock_presentation
     };
 
     private static final int DEFAULT_STYLE = 1; // OOS clock by default
@@ -57,6 +58,7 @@ public class ClockStyle extends RelativeLayout {
     private final KeyguardManager mKeyguardManager;
 
     private View currentClockView;
+    private RelativeLayout mClockFrame;
     private int mClockStyle;
     private int mClockPosition;
 
@@ -144,12 +146,12 @@ public class ClockStyle extends RelativeLayout {
 
         // Register content observers for clock style and position changes
         mContext.getContentResolver().registerContentObserver(
-            Settings.Global.getUriFor(CLOCK_STYLE_KEY),
+            Settings.Secure.getUriFor(CLOCK_STYLE_KEY),
             false,
             mClockStyleObserver
         );
         mContext.getContentResolver().registerContentObserver(
-            Settings.Global.getUriFor("clock_position"),
+            Settings.Secure.getUriFor("clock_position"),
             false,
             mClockPositionObserver
         );
@@ -165,6 +167,7 @@ public class ClockStyle extends RelativeLayout {
     @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
+        mClockFrame = findViewById(R.id.clock_frame);
         updateClockStyle();
         updateClockPosition();
     }
@@ -217,43 +220,46 @@ public class ClockStyle extends RelativeLayout {
     }
 
     private void updateClockStyle() {
-        mClockStyle = Settings.Global.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, DEFAULT_STYLE);
+        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
 
-        // Force set to OOS clock if invalid
         if (mClockStyle < 0 || mClockStyle >= CLOCK_LAYOUTS.length) {
-            mClockStyle = DEFAULT_STYLE;
-            Settings.Global.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, DEFAULT_STYLE);
+            mClockStyle = 0;
+            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
         }
 
         updateClockView();
     }
 
     private void updateClockPosition() {
-        mClockPosition = Settings.Global.getInt(mContext.getContentResolver(), "clock_position", 1); // Default to center
+        mClockPosition = Settings.Secure.getInt(mContext.getContentResolver(), "clock_position", 1);
 
-        // Force valid position (0=left, 1=center, 2=right)
         if (mClockPosition < 0 || mClockPosition > 2) {
             mClockPosition = 1;
-            Settings.Global.putInt(mContext.getContentResolver(), "clock_position", 1);
+            Settings.Secure.putInt(mContext.getContentResolver(), "clock_position", 1);
         }
 
         updateClockView();
     }
 
     private void updateClockView() {
+        if (mClockFrame == null) {
+            return;
+        }
         if (currentClockView != null) {
-            ((ViewGroup) currentClockView.getParent()).removeView(currentClockView);
+            mClockFrame.removeView(currentClockView);
             currentClockView = null;
         }
         if (mClockStyle > 0 && mClockStyle < CLOCK_LAYOUTS.length) {
-            ViewStub stub = findViewById(R.id.clock_view_stub);
-            if (stub != null) {
-                stub.setLayoutResource(CLOCK_LAYOUTS[mClockStyle]);
-                currentClockView = stub.inflate();
-                int gravity = getGravityForPosition(mClockPosition);
-                if (currentClockView instanceof LinearLayout) {
-                    ((LinearLayout) currentClockView).setGravity(gravity);
-                }
+            ViewStub stub = new ViewStub(mContext);
+            stub.setId(R.id.clock_view_stub);
+            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mClockFrame.addView(stub, lp);
+            stub.setLayoutResource(CLOCK_LAYOUTS[mClockStyle]);
+            currentClockView = stub.inflate();
+            int gravity = getGravityForPosition(mClockPosition);
+            if (currentClockView instanceof LinearLayout) {
+                ((LinearLayout) currentClockView).setGravity(gravity);
             }
         }
         onTimeChanged();
