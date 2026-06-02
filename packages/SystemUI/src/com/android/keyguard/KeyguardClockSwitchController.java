@@ -612,6 +612,9 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
         if (MigrateClocksToBlueprint.isEnabled()) {
             return;
         }
+        if (mEnableCustomClock) {
+            return;
+        }
         if (clock != null && mLogBuffer != null) {
             mLogBuffer.log(TAG, LogLevel.INFO, "New Clock");
         }

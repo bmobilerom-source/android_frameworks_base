@@ -158,6 +158,11 @@ public class QSPanelController extends QSPanelControllerBase<QSPanel> {
                 Settings.Secure.getUriFor(QS_SHOW_BRIGHTNESS), false, mView.getContentObserver());
         mView.getContentObserver().onChange(true,
                 Settings.Secure.getUriFor(QS_SHOW_BRIGHTNESS));
+        getContext().getContentResolver().registerContentObserver(
+                Settings.System.getUriFor("qs_header_clock_style"),
+                false, mView.getContentObserver());
+        mView.getContentObserver().onChange(true,
+                Settings.System.getUriFor("qs_header_clock_style"));
         mView.updateResources();
         mView.setSceneContainerEnabled(mSceneContainerEnabled);
         if (mView.isListening()) {

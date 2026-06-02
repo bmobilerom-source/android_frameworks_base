@@ -135,4 +135,23 @@ public class TileUtils {
             && context.getResources().getConfiguration().orientation 
             != Configuration.ORIENTATION_LANDSCAPE;
    }
+
+   /** True when a non-stock QS header clock style is selected. */
+   public static boolean isCustomQsHeaderClockEnabled(Context context) {
+        return Settings.System.getIntForUser(context.getContentResolver(),
+                "qs_header_clock_style", 2, UserHandle.USER_CURRENT) != 0;
+   }
+
+   /** Top padding for the expanded QS tile grid, accounting for header + widgets. */
+   public static int getQsPanelPaddingTop(Context context) {
+        Resources res = context.getResources();
+        if (isCustomQsHeaderClockEnabled(context)) {
+            return res.getDimensionPixelSize(canShowQsWidgets(context)
+                    ? R.dimen.qs_controls_padding_top_custom
+                    : R.dimen.qs_panel_padding_top_custom);
+        }
+        return res.getDimensionPixelSize(canShowQsWidgets(context)
+                ? R.dimen.qs_controls_padding_top
+                : R.dimen.qs_panel_padding_top);
+   }
 }

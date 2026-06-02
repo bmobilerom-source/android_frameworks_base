@@ -21,6 +21,8 @@
 
     <!-- QS Widgets -->  
     <dimen name="qs_controls_padding_top">260dp</dimen>
+    <!-- Compact offset when custom QS clocks replace the tall header-image band. -->
+    <dimen name="qs_controls_padding_top_custom">112dp</dimen>
     <dimen name="qs_controls_top_margin">16dp</dimen>
     <dimen name="qs_controls_tile_height">150dp</dimen>
     <dimen name="qs_controls_tile_margin_end">12dp</dimen>

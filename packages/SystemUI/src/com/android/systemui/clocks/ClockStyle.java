@@ -25,15 +25,19 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.content.res.Configuration;
+import android.graphics.Typeface;
+import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewStub;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextClock;
+import android.widget.TextView;
 
+import com.android.settingslib.Utils;
 import com.android.systemui.res.R;
 import com.android.systemui.Dependency;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
@@ -47,18 +51,24 @@ public class ClockStyle extends RelativeLayout {
             R.layout.keyguard_clock_simple,
             R.layout.keyguard_clock_ide,
             R.layout.keyguard_clock_miui,
-            R.layout.keyguard_clock_moto
+            R.layout.keyguard_clock_moto,
+            R.layout.keyguard_clock_presentation
     };
 
-    private static final int DEFAULT_STYLE = 1; // OOS clock by default
     public static final String CLOCK_STYLE_KEY = "clock_style";
+    public static final String CLOCK_TAGLINE_KEY = "lockscreen_clock_tagline";
+
+    private static final String TAG_ACCENT = "accent";
+    private static final String TAG_SECONDARY = "secondary";
+    private static final String TAG_LIGHT = "light";
+    private static final int CLOCK_SHADOW_COLOR = 0x99000000;
 
     private final Context mContext;
     private final KeyguardManager mKeyguardManager;
 
     private View currentClockView;
+    private RelativeLayout mClockFrame;
     private int mClockStyle;
-    private int mClockPosition;
 
     private final ContentObserver mClockStyleObserver = new ContentObserver(new Handler()) {
         @Override
@@ -67,12 +77,12 @@ public class ClockStyle extends RelativeLayout {
         }
     };
 
-    private final ContentObserver mClockPositionObserver = new ContentObserver(new Handler()) {
+    private final ContentObserver mClockTaglineObserver = new ContentObserver(new Handler()) {
         @Override
         public void onChange(boolean selfChange, Uri uri) {
-            updateClockPosition();
+            applyTagline();
         }
-    };    
+    };
 
     private static final long UPDATE_INTERVAL_MILLIS = 15 * 1000;
     private long lastUpdateTimeMillis = 0;
@@ -82,8 +92,8 @@ public class ClockStyle extends RelativeLayout {
     private boolean mDozing;
 
     // Burn-in protection
-    private static final int BURN_IN_PROTECTION_INTERVAL = 10000; // 10 seconds
-    private static final int BURN_IN_PROTECTION_MAX_SHIFT = 4; // 4 pixels
+    private static final int BURN_IN_PROTECTION_INTERVAL = 10000;
+    private static final int BURN_IN_PROTECTION_MAX_SHIFT = 4;
     private final Handler mBurnInProtectionHandler = new Handler();
     private int mCurrentShiftX = 0;
     private int mCurrentShiftY = 0;
@@ -91,8 +101,7 @@ public class ClockStyle extends RelativeLayout {
     private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (mKeyguardManager != null 
-                && mKeyguardManager.isKeyguardLocked()) {
+            if (mKeyguardManager != null && mKeyguardManager.isKeyguardLocked()) {
                 onTimeChanged();
             }
         }
@@ -102,8 +111,10 @@ public class ClockStyle extends RelativeLayout {
         @Override
         public void run() {
             if (mDozing) {
-                mCurrentShiftX = (int) (Math.random() * BURN_IN_PROTECTION_MAX_SHIFT * 2) - BURN_IN_PROTECTION_MAX_SHIFT;
-                mCurrentShiftY = (int) (Math.random() * BURN_IN_PROTECTION_MAX_SHIFT * 2) - BURN_IN_PROTECTION_MAX_SHIFT;
+                mCurrentShiftX = (int) (Math.random() * BURN_IN_PROTECTION_MAX_SHIFT * 2)
+                        - BURN_IN_PROTECTION_MAX_SHIFT;
+                mCurrentShiftY = (int) (Math.random() * BURN_IN_PROTECTION_MAX_SHIFT * 2)
+                        - BURN_IN_PROTECTION_MAX_SHIFT;
                 if (currentClockView != null) {
                     currentClockView.setTranslationX(mCurrentShiftX);
                     currentClockView.setTranslationY(mCurrentShiftY);
@@ -142,16 +153,15 @@ public class ClockStyle extends RelativeLayout {
         mStatusBarStateController.addCallback(mStatusBarStateListener);
         mStatusBarStateListener.onDozingChanged(mStatusBarStateController.isDozing());
 
-        // Register content observers for clock style and position changes
         mContext.getContentResolver().registerContentObserver(
-            Settings.Global.getUriFor(CLOCK_STYLE_KEY),
+            Settings.Secure.getUriFor(CLOCK_STYLE_KEY),
             false,
             mClockStyleObserver
         );
         mContext.getContentResolver().registerContentObserver(
-            Settings.Global.getUriFor("clock_position"),
+            Settings.Secure.getUriFor(CLOCK_TAGLINE_KEY),
             false,
-            mClockPositionObserver
+            mClockTaglineObserver
         );
 
         IntentFilter filter = new IntentFilter();
@@ -163,18 +173,24 @@ public class ClockStyle extends RelativeLayout {
     }
 
     @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyWallpaperColors();
+    }
+
+    @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
+        mClockFrame = findViewById(R.id.clock_frame);
         updateClockStyle();
-        updateClockPosition();
     }
-    
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mStatusBarStateController.removeCallback(mStatusBarStateListener);
         mContext.getContentResolver().unregisterContentObserver(mClockStyleObserver);
-        mContext.getContentResolver().unregisterContentObserver(mClockPositionObserver);
+        mContext.getContentResolver().unregisterContentObserver(mClockTaglineObserver);
         mBurnInProtectionHandler.removeCallbacks(mBurnInProtectionRunnable);
         mContext.unregisterReceiver(mScreenReceiver);
     }
@@ -217,48 +233,41 @@ public class ClockStyle extends RelativeLayout {
     }
 
     private void updateClockStyle() {
-        mClockStyle = Settings.Global.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, DEFAULT_STYLE);
+        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
 
-        // Force set to OOS clock if invalid
         if (mClockStyle < 0 || mClockStyle >= CLOCK_LAYOUTS.length) {
-            mClockStyle = DEFAULT_STYLE;
-            Settings.Global.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, DEFAULT_STYLE);
-        }
-
-        updateClockView();
-    }
-
-    private void updateClockPosition() {
-        mClockPosition = Settings.Global.getInt(mContext.getContentResolver(), "clock_position", 1); // Default to center
-
-        // Force valid position (0=left, 1=center, 2=right)
-        if (mClockPosition < 0 || mClockPosition > 2) {
-            mClockPosition = 1;
-            Settings.Global.putInt(mContext.getContentResolver(), "clock_position", 1);
+            mClockStyle = 0;
+            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
         }
 
         updateClockView();
     }
 
     private void updateClockView() {
+        if (mClockFrame == null) {
+            return;
+        }
         if (currentClockView != null) {
-            ((ViewGroup) currentClockView.getParent()).removeView(currentClockView);
+            mClockFrame.removeView(currentClockView);
             currentClockView = null;
         }
         if (mClockStyle > 0 && mClockStyle < CLOCK_LAYOUTS.length) {
-            ViewStub stub = findViewById(R.id.clock_view_stub);
-            if (stub != null) {
-                stub.setLayoutResource(CLOCK_LAYOUTS[mClockStyle]);
-                currentClockView = stub.inflate();
-                int gravity = getGravityForPosition(mClockPosition);
-                if (currentClockView instanceof LinearLayout) {
-                    ((LinearLayout) currentClockView).setGravity(gravity);
-                }
+            currentClockView = LayoutInflater.from(mContext).inflate(
+                    CLOCK_LAYOUTS[mClockStyle], mClockFrame, false);
+            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                    mClockStyle == 1 ? ViewGroup.LayoutParams.MATCH_PARENT
+                            : ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (mClockStyle != 1) {
+                lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
             }
+            mClockFrame.addView(currentClockView, lp);
+
+            applyTagline();
+            applyWallpaperColors();
         }
         onTimeChanged();
-        
-        // Always show when custom clock is enabled
+
         if (mClockStyle > 0) {
             setVisibility(View.VISIBLE);
             if (currentClockView != null) {
@@ -269,24 +278,64 @@ public class ClockStyle extends RelativeLayout {
         }
     }
 
-
-    private int getGravityForPosition(int position) {
-        switch (position) {
-            case 0: return Gravity.START;    // Left
-            case 1: return Gravity.CENTER;   // Center
-            case 2: return Gravity.END;      // Right
-            default: return Gravity.CENTER;  // Default to center
+    private void applyTagline() {
+        if (currentClockView == null) {
+            return;
+        }
+        TextView summary = currentClockView.findViewById(R.id.summary);
+        if (summary == null) {
+            return;
+        }
+        String tagline = Settings.Secure.getString(
+                mContext.getContentResolver(), CLOCK_TAGLINE_KEY);
+        if (!TextUtils.isEmpty(tagline)) {
+            summary.setText(tagline);
         }
     }
 
-    private int parseIntegerOrDefault(String value, int defaultValue) {
-        if (value == null) {
-            return defaultValue;
+    /** Tint clock text from wallpaper / monet theme (same attrs as keyguard smartspace). */
+    private void applyWallpaperColors() {
+        if (currentClockView == null || mClockStyle == 1) {
+            // Magnolia (OOS) keeps stock white + accent colors from its layout.
+            return;
         }
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-            return defaultValue;
+        final int primary = Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColor);
+        final int secondary =
+                Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColorSecondary);
+        final int accent =
+                Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColorAccent);
+        applyClockTextStyle(currentClockView, primary, secondary, accent);
+    }
+
+    private void applyClockTextStyle(View view, int primary, int secondary, int accent) {
+        if (view instanceof TextView) {
+            TextView tv = (TextView) view;
+            Object tag = tv.getTag();
+            if (TAG_ACCENT.equals(tag)) {
+                tv.setTextColor(accent);
+            } else if (TAG_SECONDARY.equals(tag)) {
+                tv.setTextColor(secondary);
+            } else {
+                tv.setTextColor(primary);
+            }
+            if (TAG_LIGHT.equals(tag)) {
+                tv.setTypeface(tv.getTypeface(), Typeface.NORMAL);
+            } else {
+                tv.setTypeface(tv.getTypeface(), Typeface.BOLD);
+            }
+            // Slightly tighter tracking on large bold digits only.
+            if (!TAG_LIGHT.equals(tag)
+                    && tv.getTextSize() >= 48 * mContext.getResources().getDisplayMetrics().scaledDensity) {
+                tv.setLetterSpacing(-0.01f);
+            }
+            if (!TAG_LIGHT.equals(tag)) {
+                tv.setShadowLayer(2.5f, 0f, 1f, CLOCK_SHADOW_COLOR);
+            }
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyClockTextStyle(group.getChildAt(i), primary, secondary, accent);
+            }
         }
     }
 }

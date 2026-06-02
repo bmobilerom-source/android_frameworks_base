@@ -732,6 +732,12 @@
     <dimen name="qs_header_carrier_separator_width">6dp</dimen>
     <dimen name="qs_carrier_margin_width">4dp</dimen>
     <dimen name="qs_header_height">120dp</dimen>
+    <!-- Single-row header when custom QS clocks are enabled. -->
+    <dimen name="qs_header_height_custom">56dp</dimen>
+    <!-- Nudge expanded custom clocks down by 10% of the compact header height. -->
+    <dimen name="qs_expand_custom_clock_offset_y">6dp</dimen>
+    <!-- Minimal tile offset below compact custom-clock header (stock uses 80dp). -->
+    <dimen name="qs_panel_padding_top_custom">8dp</dimen>
     <dimen name="qs_header_row_min_height">48dp</dimen>
 
     <dimen name="qs_header_non_clickable_element_height">24sp</dimen>
