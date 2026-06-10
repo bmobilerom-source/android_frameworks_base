@@ -52,7 +52,14 @@ public class ClockStyle extends RelativeLayout {
             R.layout.keyguard_clock_ide,
             R.layout.keyguard_clock_miui,
             R.layout.keyguard_clock_moto,
-            R.layout.keyguard_clock_presentation
+            R.layout.keyguard_clock_presentation,
+            R.layout.keyguard_clock_fern,
+            R.layout.keyguard_clock_bloom,
+            R.layout.keyguard_clock_clover,
+            R.layout.keyguard_clock_weather,
+            R.layout.keyguard_clock_chip,
+            R.layout.keyguard_clock_analog,
+            R.layout.keyguard_clock_azalea
     };
 
     public static final String CLOCK_STYLE_KEY = "clock_style";
@@ -233,11 +240,11 @@ public class ClockStyle extends RelativeLayout {
     }
 
     private void updateClockStyle() {
-        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
+        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 1);
 
         if (mClockStyle < 0 || mClockStyle >= CLOCK_LAYOUTS.length) {
-            mClockStyle = 0;
-            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 0);
+            mClockStyle = 1;
+            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 1);
         }
 
         updateClockView();
@@ -286,17 +293,32 @@ public class ClockStyle extends RelativeLayout {
         if (summary == null) {
             return;
         }
+        if (!usesTagline(mClockStyle)) {
+            summary.setVisibility(View.GONE);
+            return;
+        }
         String tagline = Settings.Secure.getString(
                 mContext.getContentResolver(), CLOCK_TAGLINE_KEY);
-        if (!TextUtils.isEmpty(tagline)) {
-            summary.setText(tagline);
+        if (TextUtils.isEmpty(tagline)) {
+            summary.setVisibility(View.GONE);
+            return;
         }
+        summary.setText(tagline);
+        summary.setVisibility(View.VISIBLE);
+    }
+
+    /** Lockscreen styles that still expose the configurable tagline row. */
+    public static boolean usesTagline(int style) {
+        return style == 4   // Orchid
+                || style == 7   // Lily
+                || style == 8   // Fern
+                || style == 14; // Azalea
     }
 
     /** Tint clock text from wallpaper / monet theme (same attrs as keyguard smartspace). */
     private void applyWallpaperColors() {
-        if (currentClockView == null || mClockStyle == 1) {
-            // Magnolia (OOS) keeps stock white + accent colors from its layout.
+        if (currentClockView == null || usesFixedClockColors(mClockStyle)) {
+            // Magnolia, Bloom, and Hazel keep layout-defined colors.
             return;
         }
         final int primary = Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColor);
@@ -305,6 +327,10 @@ public class ClockStyle extends RelativeLayout {
         final int accent =
                 Utils.getColorAttrDefaultColor(mContext, R.attr.wallpaperTextColorAccent);
         applyClockTextStyle(currentClockView, primary, secondary, accent);
+    }
+
+    private static boolean usesFixedClockColors(int style) {
+        return style == 1 || style == 9 || style == 12;
     }
 
     private void applyClockTextStyle(View view, int primary, int secondary, int accent) {

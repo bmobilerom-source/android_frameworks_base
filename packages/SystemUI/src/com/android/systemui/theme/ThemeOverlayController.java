@@ -691,14 +691,27 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         final float chromaFactor = fetchChromaFactorFromSetting();
         final boolean tintBg = fetchTintBackgroundFromSetting();
         final Integer bgColor = fetchBgColorFromSetting();
-        mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
-        mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
+        final int adjustedColor = adjustSeedColorForFactors(color, chromaFactor, luminanceFactor);
+        mDarkColorScheme = new ColorScheme(adjustedColor, true /* isDark */, mThemeStyle, mContrast);
+        mLightColorScheme = new ColorScheme(adjustedColor, false /* isDark */, mThemeStyle,
+                mContrast);
         mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
 
         mNeutralOverlay = createNeutralOverlay();
         mSecondaryOverlay = createAccentOverlay();
 
         mDynamicOverlay = createDynamicOverlay();
+    }
+
+    private int adjustSeedColorForFactors(int color, float chromaFactor, float luminanceFactor) {
+        if (chromaFactor == 1f && luminanceFactor == 1f) {
+            return color;
+        }
+        float[] hsl = new float[3];
+        ColorUtils.colorToHSL(color, hsl);
+        hsl[1] = Math.min(1f, Math.max(0f, hsl[1] * chromaFactor));
+        hsl[2] = Math.max(0f, Math.min(1f, hsl[2] * luminanceFactor));
+        return ColorUtils.HSLToColor(hsl);
     }
 
     protected FabricatedOverlay createNeutralOverlay() {

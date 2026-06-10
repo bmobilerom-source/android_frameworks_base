@@ -33,6 +33,7 @@ import android.provider.Settings
 import android.os.Trace
 import android.os.Trace.TRACE_TAG_APP
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -550,6 +551,8 @@ constructor(
         updateTransition()
         updateCarrierGroupPadding()
 
+        customClock.onScaleChangedListener = { updateCarrierGroupPadding() }
+
         header.setOnApplyWindowInsetsListener(insetListener)
 
         clock.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
@@ -558,6 +561,7 @@ constructor(
             v.pivotY = v.height.toFloat() / 2
         }
         clock.setOnClickListener { launchClockActivity() }
+        customClock.setOnClickListener { launchCalendarActivity() }
         batteryIcon.setOnClickListener {
             activityStarter.postStartActivityDismissingKeyguard(
                 Intent(Intent.ACTION_POWER_USAGE_SUMMARY), 0
@@ -691,6 +695,8 @@ constructor(
     }
 
     override fun onViewDetached() {
+        customClock.onScaleChangedListener = null
+        customClock.setOnClickListener(null)
         clock.setOnClickListener(null)
         privacyIconsController.chipVisibilityListener = null
         dumpManager.unregisterDumpable(this::class.java.simpleName)
@@ -752,6 +758,18 @@ constructor(
         }
     }
 
+    @VisibleForTesting
+    internal fun launchCalendarActivity() {
+        val timeUri = CalendarContract.CONTENT_URI.buildUpon()
+            .appendPath("time")
+            .appendPath(System.currentTimeMillis().toString())
+            .build()
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Intent.ACTION_VIEW).setData(timeUri),
+            0,
+        )
+    }
+
     private fun loadConstraints() {
         // Use resources.getXml instead of passing the resource id due to bug b/205018300
         header
@@ -767,13 +785,23 @@ constructor(
             .load(context, resources.getXml(R.xml.large_screen_shade_header))
     }
 
+    fun onCustomHeaderLayoutChanged() {
+        updateCarrierGroupPadding()
+        if (isCustomQsClockEnabled()) {
+            customClock.updateExpandedState(qsExpandedFraction)
+        }
+    }
+
     private fun updateCarrierGroupPadding() {
         val clockView = if (isCustomQsClockEnabled()) customClock else clock
         clockView.doOnLayout {
             val separator =
                 resources.getDimensionPixelSize(R.dimen.qs_header_carrier_separator_width)
             val maxClockWidth = if (isCustomQsClockEnabled()) {
-                clockView.width + separator
+                val scale = customClock.scaleX.coerceAtLeast(1f)
+                // Carrier starts at clock_end_barrier (layout end); only pad scale overflow.
+                val scaleOverflow = (clockView.width * (scale - 1f)).toInt().coerceAtLeast(0)
+                scaleOverflow + separator
             } else {
                 (clockView.width * resources.getFloat(R.dimen.qqs_expand_clock_scale)).toInt() +
                     separator
@@ -818,6 +846,9 @@ constructor(
         view.setPadding(view.paddingLeft, sbInsets.top, view.paddingRight, view.paddingBottom)
         view.updateAllConstraints(changes)
         updateBatteryMode()
+        if (isCustomQsClockEnabled()) {
+            updateCarrierGroupPadding()
+        }
     }
 
     private fun updateBatteryMode() {
@@ -893,6 +924,7 @@ constructor(
             updateBatteryMode()
             if (isCustomQsClockEnabled()) {
                 customClock.updateExpandedState(qsExpandedFraction)
+                updateCarrierGroupPadding()
             }
         }
     }
@@ -960,6 +992,12 @@ constructor(
             clock.paddingTop,
             clockPaddingEnd,
             clock.paddingBottom,
+        )
+        customClock.setPaddingRelative(
+            clockPaddingStart,
+            customClock.paddingTop,
+            clockPaddingEnd,
+            customClock.paddingBottom,
         )
     }
 

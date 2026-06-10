@@ -37,9 +37,7 @@ class CustomClockViewStub @JvmOverloads constructor(
     private val settingsObserver: ContentObserver
     private var currentClockView: View? = null
     private var clockStyle = 0
-
-    /** Horizontal compression for chip style when QS is expanded (1.0 = QQS, 0.9 = full QS). */
-    private var chipExpandedWidthScale = 1f
+    private var expandFraction = 0f
 
     init {
         settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -59,10 +57,22 @@ class CustomClockViewStub @JvmOverloads constructor(
             currentClockView = null
         }
         val layoutResId = when (clockStyle) {
-            1 -> R.layout.qs_header_clock_chip
-            2 -> R.layout.qs_header_clock_oos
-            3 -> R.layout.qs_header_clock_analog
-            else -> R.layout.qs_header_clock_simple
+            CHIP -> R.layout.qs_header_clock_chip
+            OOS -> R.layout.qs_header_clock_oos
+            ANALOG -> R.layout.qs_header_clock_analog
+            SIMPLE -> R.layout.qs_header_clock_simple
+            MOTO -> R.layout.qs_header_clock_moto
+            IDE -> R.layout.qs_header_clock_ide
+            FERN -> R.layout.qs_header_clock_fern
+            BLOOM -> R.layout.qs_header_clock_bloom
+            CLOVER -> R.layout.qs_header_clock_clover
+            WEATHER -> R.layout.qs_header_clock_weather
+            PEONY -> R.layout.qs_header_clock_peony
+            LILY -> R.layout.qs_header_clock_lily
+            ROSE -> R.layout.qs_header_clock_rose
+            AZALEA -> R.layout.qs_header_clock_azalea
+            JUNIPER -> R.layout.qs_header_clock_juniper
+            else -> R.layout.qs_header_clock_oos
         }
         if (clockStyle != 0) {
             currentClockView = LayoutInflater.from(context).inflate(layoutResId, this, false)
@@ -70,42 +80,48 @@ class CustomClockViewStub @JvmOverloads constructor(
         }
         visibility = if (clockStyle == 0) View.GONE else View.VISIBLE
         currentClockView?.visibility = if (clockStyle == 0) View.GONE else View.VISIBLE
-        applyChipExpandedWidthScale()
+        expandFraction = 0f
+        applyExpandedScale()
     }
 
     /**
-     * Chip clock is wider than other styles; compress it horizontally by 10% when QS expands.
+     * Per-style QS expand scaling. MotionLayout no longer applies a global 2.57x scale (that broke
+     * analog and chip layouts); each style gets its own tuned expand curve instead.
      * [expandedFraction] is 0 (QQS) .. 1 (fully expanded QS).
      */
     fun updateExpandedState(expandedFraction: Float) {
-        val targetScale = if (clockStyle == CHIP_CLOCK_STYLE) {
-            val t = ((expandedFraction - 0.5f) / 0.5f).coerceIn(0f, 1f)
-            1f - (0.1f * t)
-        } else {
-            1f
-        }
-        if (chipExpandedWidthScale == targetScale) return
-        chipExpandedWidthScale = targetScale
-        applyChipExpandedWidthScale()
+        if (expandFraction == expandedFraction) return
+        expandFraction = expandedFraction
+        applyExpandedScale()
     }
 
-    private fun applyChipExpandedWidthScale() {
-        val view = currentClockView ?: return
-        if (clockStyle != CHIP_CLOCK_STYLE) {
-            view.scaleX = 1f
-            return
-        }
+    private fun applyExpandedScale() {
+        if (currentClockView == null) return
+        // 10% base size for all styles; grow another 30% from QQS midpoint through fully expanded QS.
+        val t = ((expandFraction - 0.5f) / 0.5f).coerceIn(0f, 1f)
+        val scale = BASE_CLOCK_SCALE * (1f + EXPAND_GROWTH * t)
+
+        val targetScaleX = scale
+        val targetScaleY = scale
         val applyScale = {
-            view.pivotX = 0f
-            view.pivotY = view.height / 2f
-            view.scaleX = chipExpandedWidthScale
+            pivotX = 0f
+            pivotY = 0f
+            this.scaleX = targetScaleX
+            this.scaleY = targetScaleY
         }
-        if (view.height > 0) {
+        if (width > 0) {
             applyScale()
+            onScaleChangedListener?.invoke()
         } else {
-            view.post { applyScale() }
+            post {
+                applyScale()
+                onScaleChangedListener?.invoke()
+            }
         }
     }
+
+    /** Called after expand scale is applied so the header can re-measure carrier spacing. */
+    var onScaleChangedListener: (() -> Unit)? = null
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -123,6 +139,22 @@ class CustomClockViewStub @JvmOverloads constructor(
     }
 
     companion object {
-        private const val CHIP_CLOCK_STYLE = 1
+        private const val BASE_CLOCK_SCALE = 1.1f
+        private const val EXPAND_GROWTH = 0.30f
+        private const val CHIP = 1
+        private const val OOS = 2
+        private const val ANALOG = 3
+        private const val SIMPLE = 4
+        private const val MOTO = 5
+        private const val IDE = 6
+        private const val FERN = 7
+        private const val BLOOM = 8
+        private const val CLOVER = 9
+        private const val WEATHER = 10
+        private const val PEONY = 11
+        private const val LILY = 12
+        private const val ROSE = 13
+        private const val AZALEA = 14
+        private const val JUNIPER = 15
     }
 }

@@ -172,7 +172,7 @@ public class QuickStatusBarHeader extends FrameLayout
         }
     }
 
-    void updateResources() {
+    public void updateResources() {
         Resources resources = mContext.getResources();
         boolean largeScreenHeaderActive =
                 LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources);
@@ -210,15 +210,25 @@ public class QuickStatusBarHeader extends FrameLayout
             MarginLayoutParams qsControlsLp = (MarginLayoutParams) mQSControlLayout.getLayoutParams();
             int qqsMarginTop = resources.getDimensionPixelSize(largeScreenHeaderActive ?
                                 R.dimen.qqs_layout_margin_top : R.dimen.large_screen_shade_header_min_height);
-            qsControlsLp.topMargin = qqsMarginTop;
+            int headerHeight = TileUtils.isCustomQsHeaderClockEnabled(mContext)
+                    ? TileUtils.getCustomQsShadeHeaderHeight(mContext)
+                    : resources.getDimensionPixelSize(R.dimen.qs_header_height);
+            if (TileUtils.isCustomQsHeaderClockEnabled(mContext)) {
+                // Sit widgets below the split_shade_status_bar clock band (notch-safe height).
+                qsControlsLp.topMargin = headerHeight;
+            } else {
+                qsControlsLp.topMargin = qqsMarginTop;
+            }
             mQSControlLayout.setLayoutParams(qsControlsLp);
 
-            int headerHeight = TileUtils.isCustomQsHeaderClockEnabled(mContext)
-                    ? resources.getDimensionPixelSize(R.dimen.qs_header_height_custom)
-                    : resources.getDimensionPixelSize(R.dimen.qs_header_height);
-            float qqsExpandY = headerHeight
-                                + resources.getDimensionPixelSize(R.dimen.qs_controls_top_margin)
-                                - qqsMarginTop;
+            float qqsExpandY;
+            if (TileUtils.isCustomQsHeaderClockEnabled(mContext)) {
+                qqsExpandY = resources.getDimensionPixelSize(R.dimen.qs_controls_top_margin);
+            } else {
+                qqsExpandY = headerHeight
+                        + resources.getDimensionPixelSize(R.dimen.qs_controls_top_margin)
+                        - qqsMarginTop;
+            }
             TouchAnimator.Builder builderP = new TouchAnimator.Builder()
                 .addFloat(mQSControlLayout, "translationY", 0, qqsExpandY);
             mQQSContainerAnimator = builderP.build();

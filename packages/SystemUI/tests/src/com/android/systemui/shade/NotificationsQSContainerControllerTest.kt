@@ -39,6 +39,7 @@ import com.android.systemui.recents.OverviewProxyService.OverviewProxyListener
 import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController
+import com.android.systemui.statusbar.data.repository.FakeStatusBarContentInsetsProviderStore
 import com.android.systemui.statusbar.policy.ResourcesSplitShadeStateController
 import com.android.systemui.util.concurrency.FakeExecutor
 import com.android.systemui.util.mockito.capture
@@ -81,6 +82,7 @@ class NotificationsQSContainerControllerTest : SysuiTestCase() {
     private val notificationStackScrollLayoutController =
         mock<NotificationStackScrollLayoutController>()
     private val largeScreenHeaderHelper = mock<LargeScreenHeaderHelper>()
+    private val statusBarContentInsetsProviderStore = FakeStatusBarContentInsetsProviderStore()
 
     @Captor lateinit var navigationModeCaptor: ArgumentCaptor<ModeChangedListener>
     @Captor lateinit var taskbarVisibilityCaptor: ArgumentCaptor<OverviewProxyListener>
@@ -120,7 +122,8 @@ class NotificationsQSContainerControllerTest : SysuiTestCase() {
                 delayableExecutor,
                 notificationStackScrollLayoutController,
                 ResourcesSplitShadeStateController(),
-                largeScreenHeaderHelperLazy = { largeScreenHeaderHelper }
+                largeScreenHeaderHelperLazy = { largeScreenHeaderHelper },
+                statusBarContentInsetsProviderStore = statusBarContentInsetsProviderStore,
             )
 
         overrideResource(R.dimen.split_shade_notifications_scrim_margin_bottom, SCRIM_MARGIN)
@@ -467,7 +470,8 @@ class NotificationsQSContainerControllerTest : SysuiTestCase() {
                 delayableExecutor,
                 notificationStackScrollLayoutController,
                 ResourcesSplitShadeStateController(),
-                largeScreenHeaderHelperLazy = { largeScreenHeaderHelper }
+                largeScreenHeaderHelperLazy = { largeScreenHeaderHelper },
+                statusBarContentInsetsProviderStore = statusBarContentInsetsProviderStore,
             )
         controller.updateConstraints()
 

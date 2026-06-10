@@ -42,6 +42,8 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.navigationbar.NavigationModeController
 import com.android.systemui.plugins.qs.QS
 import com.android.systemui.plugins.qs.QSContainerController
+import com.android.systemui.qs.QSPanel
+import com.android.systemui.qs.QuickStatusBarHeader
 import com.android.systemui.qs.TileUtils
 import com.android.systemui.recents.OverviewProxyService
 import com.android.systemui.recents.OverviewProxyService.OverviewProxyListener
@@ -49,6 +51,8 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shared.system.QuickStepContract
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController
+import com.android.systemui.statusbar.phone.StatusBarContentInsetsChangedListener
+import com.android.systemui.statusbar.data.repository.StatusBarContentInsetsProviderStore
 import com.android.systemui.statusbar.policy.SplitShadeStateController
 import com.android.systemui.util.LargeScreenUtils
 import com.android.systemui.util.ViewController
@@ -74,6 +78,7 @@ constructor(
     private val notificationStackScrollLayoutController: NotificationStackScrollLayoutController,
     private val splitShadeStateController: SplitShadeStateController,
     private val largeScreenHeaderHelperLazy: Lazy<LargeScreenHeaderHelper>,
+    private val statusBarContentInsetsProviderStore: StatusBarContentInsetsProviderStore,
 ) : ViewController<NotificationsQuickSettingsContainer>(view), QSContainerController {
 
     private var splitShadeEnabled = false
@@ -82,6 +87,7 @@ constructor(
     private var isQSCustomizerAnimating = false
 
     private var shadeHeaderHeight = 0
+    private var attachedQs: QS? = null
     private var largeScreenShadeHeaderHeight = 0
     private var largeScreenShadeHeaderActive = false
     private var notificationsBottomMargin = 0
@@ -93,6 +99,13 @@ constructor(
     private var topMargin = 0
 
     private var qsClockStyleObserver: ContentObserver? = null
+
+    private val statusBarInsetsChangedListener =
+        object : StatusBarContentInsetsChangedListener {
+            override fun onStatusBarContentInsetsChanged() {
+                updateResources()
+            }
+        }
 
     private var isGestureNavigation = true
     private var taskbarVisible = false
@@ -157,8 +170,14 @@ constructor(
             UserHandle.USER_CURRENT,
         )
         overviewProxyService.addCallback(taskbarVisibilityListener)
+        statusBarContentInsetsProviderStore.defaultDisplay.addCallback(
+            statusBarInsetsChangedListener
+        )
         mView.setInsetsChangedListener(delayedInsetSetter)
-        mView.setQSFragmentAttachedListener { qs: QS -> qs.setContainerController(this) }
+        mView.setQSFragmentAttachedListener { qs: QS ->
+            attachedQs = qs
+            qs.setContainerController(this)
+        }
         mView.setConfigurationChangedListener { updateResources() }
         fragmentService.getFragmentHostManager(mView).addTagListener(QS.TAG, mView)
     }
@@ -167,7 +186,11 @@ constructor(
         qsClockStyleObserver?.let {
             mView.context.contentResolver.unregisterContentObserver(it)
         }
+        attachedQs = null
         qsClockStyleObserver = null
+        statusBarContentInsetsProviderStore.defaultDisplay.removeCallback(
+            statusBarInsetsChangedListener
+        )
         overviewProxyService.removeCallback(taskbarVisibilityListener)
         mView.removeOnInsetsChangedListener()
         mView.removeQSFragmentAttachedListener()
@@ -195,6 +218,10 @@ constructor(
             }
         updateConstraints()
 
+        if (TileUtils.isCustomQsHeaderClockEnabled(mView.context)) {
+            notifyCustomQsLayoutChanged()
+        }
+
         val scrimMarginChanged =
             ::scrimShadeBottomMargin.setAndReportChange(
                 resources.getDimensionPixelSize(
@@ -219,7 +246,7 @@ constructor(
 
     private fun calculateShadeHeaderHeight(): Int {
         if (TileUtils.isCustomQsHeaderClockEnabled(mView.context)) {
-            return resources.getDimensionPixelSize(R.dimen.qs_header_height_custom)
+            return TileUtils.getCustomQsShadeHeaderHeight(mView.context)
         }
 
         val minHeight = resources.getDimensionPixelSize(R.dimen.qs_header_height)
@@ -232,6 +259,17 @@ constructor(
             2 * resources.getDimensionPixelSize(R.dimen.large_screen_shade_header_min_height) +
                 resources.getDimensionPixelSize(R.dimen.new_qs_header_non_clickable_element_height)
         return estimatedHeight.coerceAtLeast(minHeight)
+    }
+
+    /** Keep QS header, widgets row, and tile grid in sync after notch/style/header height changes. */
+    private fun notifyCustomQsLayoutChanged() {
+        shadeHeaderController.onCustomHeaderLayoutChanged()
+        (attachedQs?.getHeader() as? QuickStatusBarHeader)?.updateResources()
+        attachedQs?.view?.findViewById<QSPanel>(R.id.quick_settings_panel)?.updateResources()
+        attachedQs?.view?.findViewById<View>(R.id.expanded_qs_scroll_view)?.let { scroll ->
+            val top = TileUtils.getQsScrollViewPaddingTop(mView.context)
+            scroll.setPaddingRelative(scroll.paddingStart, top, scroll.paddingEnd, scroll.paddingBottom)
+        }
     }
 
     override fun setCustomizerAnimating(animating: Boolean) {

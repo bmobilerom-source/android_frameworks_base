@@ -24,9 +24,12 @@ import android.os.UserHandle;
 import android.provider.Settings;
 import android.app.KeyguardManager;
 
+import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.res.R;
 import com.android.systemui.flags.Flags;
 import com.android.systemui.flags.RefactorFlag;
+import com.android.systemui.shade.LargeScreenHeaderHelper;
+import com.android.systemui.util.LargeScreenUtils;
 
 public class TileUtils {
 
@@ -142,13 +145,64 @@ public class TileUtils {
                 "qs_header_clock_style", 2, UserHandle.USER_CURRENT) != 0;
    }
 
+   /** Content row height for the active custom QS header clock (excludes status bar / notch). */
+   public static int getCustomQsHeaderContentHeight(Context context) {
+        Resources res = context.getResources();
+        int style = Settings.System.getIntForUser(context.getContentResolver(),
+                "qs_header_clock_style", 2, UserHandle.USER_CURRENT);
+        if (style == 3) {
+            return res.getDimensionPixelSize(R.dimen.qs_header_height_custom_analog);
+        }
+        if (style == 10) {
+            return res.getDimensionPixelSize(R.dimen.qs_header_height_custom_weather);
+        }
+        if (style == 12) {
+            return res.getDimensionPixelSize(R.dimen.qs_header_height_custom_lily);
+        }
+        return res.getDimensionPixelSize(R.dimen.qs_header_height_custom);
+   }
+
+   /**
+    * Full shade header height for custom QS clocks: content row + status bar inset (notch safe).
+    */
+   public static int getCustomQsShadeHeaderHeight(Context context) {
+        return getCustomQsHeaderContentHeight(context)
+                + SystemBarUtils.getStatusBarHeight(context);
+   }
+
+   /** Height of the QS widgets row (sliders + pager), excluding the shade header clock band. */
+   public static int getQsControlsBandHeight(Context context) {
+        Resources res = context.getResources();
+        return res.getDimensionPixelSize(R.dimen.qs_controls_center_height)
+                + res.getDimensionPixelSize(R.dimen.qs_controls_margin_bottom)
+                + 2; // qs_controls_layout inner marginTop
+   }
+
+   /**
+    * Scroll-view top inset: positions expanded QS content below split_shade_status_bar (clock).
+    */
+   public static int getQsScrollViewPaddingTop(Context context) {
+        Resources res = context.getResources();
+        if (isCustomQsHeaderClockEnabled(context)
+                && !LargeScreenUtils.shouldUseLargeScreenShadeHeader(res)) {
+            return getCustomQsShadeHeaderHeight(context);
+        }
+        if (!LargeScreenUtils.shouldUseLargeScreenShadeHeader(res)) {
+            return LargeScreenHeaderHelper.getLargeScreenHeaderHeight(context);
+        }
+        return QSUtils.getQsHeaderSystemIconsAreaHeight(context);
+   }
+
    /** Top padding for the expanded QS tile grid, accounting for header + widgets. */
    public static int getQsPanelPaddingTop(Context context) {
         Resources res = context.getResources();
         if (isCustomQsHeaderClockEnabled(context)) {
-            return res.getDimensionPixelSize(canShowQsWidgets(context)
-                    ? R.dimen.qs_controls_padding_top_custom
-                    : R.dimen.qs_panel_padding_top_custom);
+            if (canShowQsWidgets(context)) {
+                // Scroll view already clears the custom header; pad only for widgets + tiles gap.
+                return getQsControlsBandHeight(context)
+                        + res.getDimensionPixelSize(R.dimen.qs_panel_padding_top_custom);
+            }
+            return res.getDimensionPixelSize(R.dimen.qs_panel_padding_top_custom);
         }
         return res.getDimensionPixelSize(canShowQsWidgets(context)
                 ? R.dimen.qs_controls_padding_top
