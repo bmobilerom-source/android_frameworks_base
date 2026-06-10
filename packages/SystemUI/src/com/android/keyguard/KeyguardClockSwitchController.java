@@ -139,11 +139,17 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
         @Override
         public void onChange(boolean change) {
             mClockStyle = mSecureSettings.getIntForUser(
-                ClockStyle.CLOCK_STYLE_KEY, 0, UserHandle.USER_CURRENT);
+                ClockStyle.CLOCK_STYLE_KEY, 1, UserHandle.USER_CURRENT);
             mEnableCustomClock = mClockStyle != 0;
             updateDoubleLineClock();
         }
     };
+
+    private void refreshCustomClockState() {
+        mClockStyle = mSecureSettings.getIntForUser(
+                ClockStyle.CLOCK_STYLE_KEY, 1, UserHandle.USER_CURRENT);
+        mEnableCustomClock = mClockStyle != 0;
+    }
 
     private final KeyguardUnlockAnimationController.KeyguardUnlockAnimationListener
             mKeyguardUnlockAnimationListener =
@@ -317,9 +323,9 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
                     mCustomClockObserver,
                     UserHandle.USER_ALL
             );
+            refreshCustomClockState();
+            mUiExecutor.execute(this::updateDoubleLineClock);
         });
-
-        updateDoubleLineClock();
 
         mKeyguardUnlockAnimationController.addKeyguardUnlockAnimationListener(
                 mKeyguardUnlockAnimationListener);

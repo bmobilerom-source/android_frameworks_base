@@ -22,19 +22,6 @@
         android:textSize="40sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/summary"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:fontFamily="@*android:string/config_clockFontFamily"
-        android:singleLine="true"
-        android:tag="secondary"
-        android:text="@string/lock_clock_summary"
-        android:textAlignment="viewStart"
-        android:textSize="26sp"
-        android:textStyle="bold" />
-
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
