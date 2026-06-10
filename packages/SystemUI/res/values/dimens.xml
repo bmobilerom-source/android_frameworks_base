@@ -734,6 +734,10 @@
     <dimen name="qs_header_height">120dp</dimen>
     <!-- Single-row header when custom QS clocks are enabled. -->
     <dimen name="qs_header_height_custom">56dp</dimen>
+    <!-- Taller header for vertical analog clock (face + date row). -->
+    <dimen name="qs_header_height_custom_analog">68dp</dimen>
+    <dimen name="qs_header_height_custom_weather">64dp</dimen>
+    <dimen name="qs_header_height_custom_lily">68dp</dimen>
     <!-- Nudge expanded custom clocks down by 10% of the compact header height. -->
     <dimen name="qs_expand_custom_clock_offset_y">6dp</dimen>
     <!-- Minimal tile offset below compact custom-clock header (stock uses 80dp). -->

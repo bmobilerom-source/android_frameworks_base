@@ -35,6 +35,7 @@ import android.os.Handler;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -109,6 +110,8 @@ public class Clock extends TextView implements
     private Locale mLocale;
     private DateTimePatternGenerator mDateTimePatternGenerator;
 
+    private static final String STATUSBAR_CLOCK_CHIP = "statusbar_clock_chip";
+
     private static final int AM_PM_STYLE_NORMAL  = 0;
     private static final int AM_PM_STYLE_SMALL   = 1;
     private static final int AM_PM_STYLE_GONE    = 2;
@@ -119,6 +122,7 @@ public class Clock extends TextView implements
     private Handler mSecondsHandler;
 
     private boolean mIsStatusBar;
+    private boolean mClockChipEnabled;
 
     // Fields to cache the width so the clock remains at an approximately constant width
     private int mCharsAtCurrentWidth = -1;
@@ -173,6 +177,8 @@ public class Clock extends TextView implements
                         handleTaskStackListener(
                                 LineageSettings.System.getInt(mContext.getContentResolver(),
                                         LineageSettings.System.STATUS_BAR_CLOCK_AUTO_HIDE, 0) != 0);
+                    } else if (Settings.System.getUriFor(STATUSBAR_CLOCK_CHIP).equals(uri)) {
+                        mContext.getMainExecutor().execute(() -> updateClockChipBackground());
                     }
                 }
             };
@@ -247,8 +253,12 @@ public class Clock extends TextView implements
                     LineageSettings.System.getUriFor(
                             LineageSettings.System.STATUS_BAR_CLOCK_AUTO_HIDE),
                     false, mContentObserver);
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(STATUSBAR_CLOCK_CHIP),
+                    false, mContentObserver);
             mContentObserver.onChange(false, LineageSettings.System.getUriFor(
                     LineageSettings.System.STATUS_BAR_CLOCK_AUTO_HIDE));
+            mContentObserver.onChange(false, Settings.System.getUriFor(STATUSBAR_CLOCK_CHIP));
             mCommandQueue.addCallback(this);
             mUserTracker.addCallback(mUserChangedCallback, mContext.getMainExecutor());
             mCurrentUserId = mUserTracker.getUserId();
@@ -263,6 +273,25 @@ public class Clock extends TextView implements
         updateClock();
         updateClockVisibility();
         updateShowSeconds();
+        updateClockChipBackground();
+    }
+
+    private void updateClockChipBackground() {
+        if (!mIsStatusBar) {
+            return;
+        }
+        boolean enabled = Settings.System.getInt(mContext.getContentResolver(),
+                STATUSBAR_CLOCK_CHIP, 0) == 1;
+        mClockChipEnabled = enabled;
+        if (enabled) {
+            setBackground(mContext.getDrawable(R.drawable.statusbar_clock_chip_background));
+            int padH = (int) (8 * mContext.getResources().getDisplayMetrics().density);
+            int padV = (int) (3 * mContext.getResources().getDisplayMetrics().density);
+            setPadding(padH, padV, padH, padV);
+        } else {
+            setBackground(null);
+            setPadding(0, 0, 0, 0);
+        }
     }
 
     @Override

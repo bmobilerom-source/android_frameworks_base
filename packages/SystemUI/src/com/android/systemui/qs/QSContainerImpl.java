@@ -190,10 +190,7 @@ public class QSContainerImpl extends FrameLayout implements Dumpable {
 
     void updateResources(QSPanelController qsPanelController,
             QuickStatusBarHeaderController quickStatusBarHeaderController) {
-        int topPadding = QSUtils.getQsHeaderSystemIconsAreaHeight(mContext);
-        if (!LargeScreenUtils.shouldUseLargeScreenShadeHeader(mContext.getResources())) {
-            topPadding = LargeScreenHeaderHelper.getLargeScreenHeaderHeight(mContext);
-        }
+        int topPadding = TileUtils.getQsScrollViewPaddingTop(mContext);
         if (mQSPanelContainer != null) {
             mQSPanelContainer.setPaddingRelative(
                     mQSPanelContainer.getPaddingStart(),
