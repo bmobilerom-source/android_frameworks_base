@@ -101,6 +101,7 @@ class DynamicIslandController(
     private var mediaUiHidden = false
     private var batteryUiHidden = false
     private val dismissedNotificationKeys = mutableSetOf<String>()
+    private var lastMasterEnabled: Boolean? = null
 
     fun isStarted(): Boolean = started
 
@@ -532,7 +533,13 @@ class DynamicIslandController(
     }
 
     private fun refreshSettingsAndUi() {
-        settings = settingsRepository.readSettings()
+        var incoming = settingsRepository.readSettings()
+        if (lastMasterEnabled == true && !incoming.enabled) {
+            settingsRepository.clearAutoCutoutSetting()
+            incoming = settingsRepository.readSettings()
+        }
+        lastMasterEnabled = incoming.enabled
+        settings = incoming
         notificationSuppressor.update(isSettingsActive(), settings)
         recomputeActiveContent()
         publishUi()
@@ -543,20 +550,20 @@ class DynamicIslandController(
         )
     }
 
-    /** Island stays off during setup wizard and on the lockscreen. */
+    /** Island stays off during setup wizard; optionally hidden on the lock screen. */
+    private fun isKeyguardBlocked(): Boolean {
+        return keyguardStateController.isShowing && settings.hideOnKeyguard
+    }
+
     private fun canProcessIslandEvents(): Boolean {
-        return started && isUserSetupComplete() && !keyguardStateController.isShowing
+        return started && isUserSetupComplete() && !isKeyguardBlocked()
     }
 
     private fun isSettingsActive(): Boolean {
         if (!started || !isUserSetupComplete()) {
             return false
         }
-        return settingsRepository.isFeatureEnabled(
-            settings,
-            resolveCutout(),
-            composeView.resources.displayMetrics.widthPixels,
-        )
+        return settingsRepository.isFeatureEnabled(settings)
     }
 
     private fun resolveCutout(): android.view.DisplayCutout? {
@@ -571,7 +578,7 @@ class DynamicIslandController(
     }
 
     private fun isFeatureVisible(): Boolean {
-        return isSettingsActive() && !keyguardStateController.isShowing
+        return isSettingsActive() && !isKeyguardBlocked()
     }
 
     private fun publishUi() {
@@ -617,7 +624,7 @@ class DynamicIslandController(
                     )
                 // Keep overlay window up whenever the feature is on (was visible before touch fix).
                 // Compose + touch region only activate when the pill should draw.
-                val overlayUp = settingsActive && !keyguardStateController.isShowing
+                val overlayUp = settingsActive && !isKeyguardBlocked()
                 overlayHost.setOverlayVisible(overlayUp)
                 composeView.visibility = if (showPill) View.VISIBLE else View.GONE
                 if (showPill) {
@@ -1092,7 +1099,7 @@ class DynamicIslandController(
     }
 
     override fun onKeyguardShowingChanged() {
-        if (keyguardStateController.isShowing) {
+        if (keyguardStateController.isShowing && settings.hideOnKeyguard) {
             displayState = IslandDisplayState.CLOSED
             pendingNotification = null
             activeNotification = null

@@ -102,6 +102,10 @@ class IslandSettingsRepository(
             monetTint = getToggleSetting(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
             ),
+            hideOnKeyguard = getToggleSetting(
+                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
+                defaultOn = true,
+            ),
             positionX = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_X, 0),
             positionY = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_Y, 0),
             width = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_WIDTH, 120),
@@ -123,18 +127,31 @@ class IslandSettingsRepository(
         )
     }
 
-    fun isFeatureEnabled(
-        settings: IslandSettings,
-        cutout: DisplayCutout?,
-        displayWidth: Int,
-    ): Boolean {
-        if (settings.enabled) {
-            return true
-        }
-        if (settings.autoCutout) {
-            return hasCenteredCutout(cutout, displayWidth)
-        }
-        return false
+    /**
+     * Master toggle is the sole visibility gate. [IslandSettings.autoCutout] is cleared when the
+     * user disables the master switch (mirrors LineageParts) and must not bypass it.
+     */
+    fun isFeatureEnabled(settings: IslandSettings): Boolean = settings.enabled
+
+    /** When master is turned off, clear auto-cutout so it cannot bypass the master toggle. */
+    fun clearAutoCutoutSetting() {
+        setToggleSetting(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_AUTO_CUTOUT, false)
+    }
+
+    private fun setToggleSetting(key: String, on: Boolean) {
+        val value = if (on) 1 else 0
+        LineageSettings.System.putIntForUser(
+            resolver,
+            key,
+            value,
+            UserHandle.USER_CURRENT,
+        )
+        AndroidSettings.System.putIntForUser(
+            resolver,
+            key,
+            value,
+            UserHandle.USER_CURRENT,
+        )
     }
 
     fun hasCenteredCutout(cutout: DisplayCutout?, displayWidth: Int): Boolean {
@@ -248,6 +265,7 @@ class IslandSettingsRepository(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_PRIORITY_STYLING,
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_NAVIGATION_HINTS,
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
+                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
             )
 
         private val ISLAND_SETTING_URIS =
@@ -288,6 +306,9 @@ class IslandSettingsRepository(
                 ),
                 LineageSettings.System.getUriFor(
                     LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
+                ),
+                LineageSettings.System.getUriFor(
+                    LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
                 ),
                 LineageSettings.System.getUriFor(
                     LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_X,

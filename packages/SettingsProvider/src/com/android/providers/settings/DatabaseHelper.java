@@ -2172,6 +2172,8 @@ class DatabaseHelper extends SQLiteOpenHelper {
                     R.integer.def_status_bar_dynamic_island_navigation_hints);
             loadIntegerSetting(stmt, "status_bar_dynamic_island_monet_tint",
                     R.integer.def_status_bar_dynamic_island_monet_tint);
+            loadIntegerSetting(stmt, "status_bar_dynamic_island_hide_on_keyguard",
+                    R.integer.def_status_bar_dynamic_island_hide_on_keyguard);
             loadStringSetting(stmt, "status_bar_dynamic_island_enabled_apps",
                     R.string.def_status_bar_dynamic_island_enabled_apps);
 

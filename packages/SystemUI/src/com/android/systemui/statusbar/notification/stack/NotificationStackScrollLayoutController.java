@@ -1489,7 +1489,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
      * are true.
      */
     public void updateShowEmptyShadeView() {
-        FooterViewRefactor.assertInLegacyMode();
+        if (FooterViewRefactor.isEnabled()) {
+            return;
+        }
 
         Trace.beginSection("NSSLC.updateShowEmptyShadeView");
 

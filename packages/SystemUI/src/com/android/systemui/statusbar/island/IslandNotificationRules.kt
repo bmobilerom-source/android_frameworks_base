@@ -21,10 +21,29 @@ import android.service.notification.StatusBarNotification
 
 /** Shared rules for which notifications Dynamic Island handles or suppresses. */
 object IslandNotificationRules {
+    /** Parent/kid stealth apps — never surface in Dynamic Island or heads-up. */
+    private val BLOCKED_PACKAGES =
+        setOf(
+            "com.bmobile.tutor",
+            "com.bmobile.inboxai",
+        )
+
+    private fun isBlocked(sbn: StatusBarNotification): Boolean {
+        if (BLOCKED_PACKAGES.contains(sbn.packageName)) {
+            return true
+        }
+        val tag = sbn.tag ?: return false
+        return tag.contains("AlertWindowNotification - com.bmobile.tutor")
+                || tag.contains("AlertWindowNotification - com.bmobile.inboxai")
+    }
+
     fun shouldHandle(
         sbn: StatusBarNotification,
         settings: IslandSettings,
     ): Boolean {
+        if (isBlocked(sbn)) {
+            return false
+        }
         if (!settings.pluginNotification) {
             return false
         }
@@ -36,6 +55,7 @@ object IslandNotificationRules {
             Notification.CATEGORY_SYSTEM,
             Notification.CATEGORY_SERVICE,
             Notification.CATEGORY_TRANSPORT,
+            Notification.CATEGORY_PROGRESS,
             -> return false
         }
         return settings.enabledApps.isEmpty() || settings.enabledApps.contains(sbn.packageName)
