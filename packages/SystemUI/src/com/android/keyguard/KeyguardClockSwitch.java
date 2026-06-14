@@ -244,7 +244,7 @@ public class KeyguardClockSwitch extends RelativeLayout {
     }
 
     private boolean isCustomLockscreenClockEnabled() {
-        return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style", 0) != 0;
+        return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style", 1) != 0;
     }
 
     private void updateAospClockFrameVisibility() {

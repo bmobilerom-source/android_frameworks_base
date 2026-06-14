@@ -280,17 +280,50 @@ public class Clock extends TextView implements
         if (!mIsStatusBar) {
             return;
         }
-        boolean enabled = Settings.System.getInt(mContext.getContentResolver(),
+        mClockChipEnabled = Settings.System.getInt(mContext.getContentResolver(),
                 STATUSBAR_CLOCK_CHIP, 0) == 1;
-        mClockChipEnabled = enabled;
-        if (enabled) {
+        if (mClockChipEnabled) {
             setBackground(mContext.getDrawable(R.drawable.statusbar_clock_chip_background));
-            int padH = (int) (8 * mContext.getResources().getDisplayMetrics().density);
-            int padV = (int) (3 * mContext.getResources().getDisplayMetrics().density);
-            setPadding(padH, padV, padH, padV);
         } else {
             setBackground(null);
-            setPadding(0, 0, 0, 0);
+        }
+        applyClockLayout();
+    }
+
+    private void applyClockLayout() {
+        if (!mIsStatusBar) {
+            return;
+        }
+
+        final int padStart;
+        final int padTop;
+        final int padEnd;
+        final int padBottom;
+        if (mClockChipEnabled) {
+            padStart = mContext.getResources().getDimensionPixelSize(
+                    R.dimen.statusbar_clock_chip_padding_horizontal);
+            padTop = mContext.getResources().getDimensionPixelSize(
+                    R.dimen.statusbar_clock_chip_padding_vertical);
+            padEnd = padStart;
+            padBottom = padTop;
+        } else {
+            padStart = mContext.getResources().getDimensionPixelSize(
+                    R.dimen.status_bar_clock_starting_padding);
+            padTop = 0;
+            padEnd = mContext.getResources().getDimensionPixelSize(
+                    R.dimen.status_bar_clock_end_padding);
+            padBottom = 0;
+        }
+        setPaddingRelative(padStart, padTop, padEnd, padBottom);
+
+        final android.graphics.Paint.FontMetricsInt fm = getPaint().getFontMetricsInt();
+        final float fontHeight = fm.bottom - fm.top;
+        setLineHeight(TypedValue.COMPLEX_UNIT_PX, fontHeight);
+
+        final ViewGroup.LayoutParams lp = getLayoutParams();
+        if (lp != null) {
+            lp.height = (int) Math.ceil(fontHeight) + padTop + padBottom;
+            setLayoutParams(lp);
         }
     }
 
@@ -470,22 +503,7 @@ public class Clock extends TextView implements
         mCachedWidth = -1;
 
         FontSizeUtils.updateFontSize(this, R.dimen.status_bar_clock_size);
-        setPaddingRelative(
-                mContext.getResources().getDimensionPixelSize(
-                        R.dimen.status_bar_clock_starting_padding),
-                0,
-                mContext.getResources().getDimensionPixelSize(
-                        R.dimen.status_bar_clock_end_padding),
-                0);
-
-        float fontHeight = getPaint().getFontMetricsInt(null);
-        setLineHeight(TypedValue.COMPLEX_UNIT_PX, fontHeight);
-
-        ViewGroup.LayoutParams lp = getLayoutParams();
-        if (lp != null) {
-            lp.height = (int) Math.ceil(fontHeight);
-            setLayoutParams(lp);
-        }
+        applyClockLayout();
     }
 
     private void updateShowSeconds() {

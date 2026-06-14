@@ -49,8 +49,8 @@
         android:fontFamily="@*android:string/config_clockFontFamily"
         android:singleLine="true"
         android:tag="secondary"
-        android:text="@string/lock_clock_summary"
         android:textAlignment="center"
         android:textSize="18sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>
