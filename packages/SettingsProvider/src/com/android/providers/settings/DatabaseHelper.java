@@ -2332,6 +2332,8 @@ class DatabaseHelper extends SQLiteOpenHelper {
             // Load default ambient mode settings
             loadIntegerSetting(stmt, Settings.Secure.DOZE_ENABLED,
                     R.integer.def_doze_enabled);
+            loadIntegerSetting(stmt, Settings.Secure.DOZE_ALWAYS_ON,
+                    R.integer.def_doze_always_on);
 
             loadBooleanSetting(stmt, Settings.Secure.INSTALL_NON_MARKET_APPS,
                     R.bool.def_install_non_market_apps);

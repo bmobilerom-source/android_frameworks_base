@@ -24,7 +24,10 @@
     android:paddingTop="20dp"
     android:paddingBottom="20dp"
     android:paddingLeft="20dp"
-    android:visibility="visible"
+    android:visibility="gone"
+    android:clickable="false"
+    android:focusable="false"
+    android:importantForAccessibility="no"
     android:gravity="center_vertical" >
 
     <TextView
