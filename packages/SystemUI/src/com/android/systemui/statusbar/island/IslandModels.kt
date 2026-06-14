@@ -80,6 +80,8 @@ data class IslandSettings(
     val navigationHints: Boolean = true,
     /** Tint pill using wallpaper colors (System theme only). */
     val monetTint: Boolean = false,
+    /** When true, hide the island while the lock screen is visible. */
+    val hideOnKeyguard: Boolean = true,
     val positionX: Int = 0,
     val positionY: Int = 0,
     val width: Int = 120,

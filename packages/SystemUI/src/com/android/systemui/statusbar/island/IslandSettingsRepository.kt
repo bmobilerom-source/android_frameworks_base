@@ -102,6 +102,10 @@ class IslandSettingsRepository(
             monetTint = getToggleSetting(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
             ),
+            hideOnKeyguard = getToggleSetting(
+                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
+                defaultOn = true,
+            ),
             positionX = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_X, 0),
             positionY = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_Y, 0),
             width = getInt(LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_WIDTH, 120),
@@ -248,6 +252,7 @@ class IslandSettingsRepository(
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_PRIORITY_STYLING,
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_NAVIGATION_HINTS,
                 LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
+                LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
             )
 
         private val ISLAND_SETTING_URIS =
@@ -288,6 +293,9 @@ class IslandSettingsRepository(
                 ),
                 LineageSettings.System.getUriFor(
                     LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_MONET_TINT,
+                ),
+                LineageSettings.System.getUriFor(
+                    LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_HIDE_ON_KEYGUARD,
                 ),
                 LineageSettings.System.getUriFor(
                     LineageSettings.System.STATUS_BAR_DYNAMIC_ISLAND_POSITION_X,
