@@ -395,12 +395,10 @@ public abstract class LogoImage extends ImageView implements DarkReceiver {
         }
 
         if (drawable != null) {
-            // Don't tint brand logos that have their own colors
-            boolean shouldTint = shouldTintLogo(mLogoStyle);
-            if (shouldTint) {
+            drawable = drawable.mutate();
+            if (shouldTintLogo(mLogoStyle)) {
                 drawable.setTint(mTintColor);
             } else {
-                // Clear any existing tint for brand logos
                 drawable.setTintList(null);
             }
         }
@@ -408,64 +406,23 @@ public abstract class LogoImage extends ImageView implements DarkReceiver {
         setVisibility(View.VISIBLE);
     }
 
+    /**
+     * Monochrome status-bar logos follow {@link DarkIconDispatcher} tinting.
+     * Only skip tint for extended styles whose vectors use multiple brand colors.
+     */
     private boolean shouldTintLogo(int logoStyle) {
-        // Brand logos that should keep their original colors
+        if (logoStyle <= 32) {
+            // Settings picker logos (0–32) are single-color vectors.
+            return true;
+        }
         switch (logoStyle) {
-            case 2:     // Adidas
-            case 4:     // Apple
-            case 7:     // Batman TDK
-            case 8:     // Beats
-            case 9:     // Biohazard
-            case 10:    // Blackberry
-            case 16:    // Nike
-            case 18:    // Puma
-            case 19:    // ROG
-            case 23:    // Xbox
-            case 33:    // Amogus (fallback)
-            case 34:    // Playstation
-            case 35:    // Steam
-            case 36:    // Nintendo
-            case 37:    // Discord
-            case 38:    // Telegram
-            case 39:    // WhatsApp
-            case 40:    // Signal
-            case 41:    // Reddit
-            case 42:    // Spotify
-            case 43:    // Samsung
-            case 46:    // Google
-            case 47:    // GitHub
-            case 48:    // GitLab
-            case 49:    // Deadpool
-            case 50:    // Wolverine
-            case 51:    // Hulk
-            case 52:    // Thor
-            case 53:    // Star Wars
-            case 54:    // Pokemon
-            case 55:    // Under Armour
-            case 56:    // Reebok
-            case 57:    // Vans
-            case 58:    // Converse
-            case 59:    // Facebook
-            case 60:    // TikTok
-            case 61:    // Snapchat
-            case 62:    // LinkedIn
-            case 63:    // Pinterest
-            case 64:    // Tumblr
-            case 65:    // Vimeo
-            case 66:    // SoundCloud
-            case 67:    // Bandcamp
-            case 68:    // PayPal
-            case 69:    // Venmo
-            case 70:    // Cash App
-            case 71:    // Robinhood
-            case 72:    // Uber
-            case 73:    // Lyft
-            case 74:    // Airbnb
-            case 75:    // Patreon
-            case 76:    // Kickstarter
-                return false; // Keep original colors for brand logos
+            case 43: // Spotify
+            case 68: // TikTok
+            case 74: // SoundCloud
+            case 83: // Patreon
+                return false;
             default:
-                return true;  // Tint generic/simple logos
+                return true;
         }
     }
 
