@@ -36,9 +36,6 @@ public class LogoImageViewRight extends LogoImage {
 
     @Override
     protected boolean isLogoVisible() {
-        if (mLogoPosition == 2) {
-            return true;
-        }
-        return false;
+        return mLogoPosition == 1;
     }
 }
