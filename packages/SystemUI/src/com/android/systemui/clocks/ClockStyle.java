@@ -69,7 +69,7 @@ public class ClockStyle extends RelativeLayout {
     private static final String TAG_SECONDARY = "secondary";
     private static final String TAG_LIGHT = "light";
     private static final int CLOCK_SHADOW_COLOR = 0x99000000;
-    private static final float LOCKSCREEN_CLOCK_SCALE = 1.15f;
+    private static final float LOCKSCREEN_CLOCK_SCALE = 1.07f;
 
     private final Context mContext;
     private final KeyguardManager mKeyguardManager;
