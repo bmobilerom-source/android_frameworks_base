@@ -69,6 +69,7 @@ public class ClockStyle extends RelativeLayout {
     private static final String TAG_SECONDARY = "secondary";
     private static final String TAG_LIGHT = "light";
     private static final int CLOCK_SHADOW_COLOR = 0x99000000;
+    private static final float LOCKSCREEN_CLOCK_SCALE = 1.15f;
 
     private final Context mContext;
     private final KeyguardManager mKeyguardManager;
@@ -269,6 +270,7 @@ public class ClockStyle extends RelativeLayout {
                 lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
             }
             mClockFrame.addView(currentClockView, lp);
+            applyLockscreenClockScale(currentClockView);
 
             applyTagline();
             applyWallpaperColors();
@@ -283,6 +285,15 @@ public class ClockStyle extends RelativeLayout {
         } else {
             setVisibility(View.GONE);
         }
+    }
+
+    private void applyLockscreenClockScale(View clockView) {
+        clockView.post(() -> {
+            clockView.setPivotX(clockView.getWidth() / 2f);
+            clockView.setPivotY(clockView.getHeight() / 2f);
+            clockView.setScaleX(LOCKSCREEN_CLOCK_SCALE);
+            clockView.setScaleY(LOCKSCREEN_CLOCK_SCALE);
+        });
     }
 
     private void applyTagline() {
