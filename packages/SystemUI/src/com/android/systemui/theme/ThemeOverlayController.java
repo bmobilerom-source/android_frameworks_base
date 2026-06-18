@@ -30,6 +30,8 @@ import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_SY
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_BOTH;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_LUMINANCE_FACTOR;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CHROMA_FACTOR;
+import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_NEUTRAL_CHROMA_FACTOR;
+import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_NEUTRAL_LUMINANCE_FACTOR;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_TINT_BACKGROUND;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_INDEX;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_SOURCE;
@@ -689,8 +691,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     private void createOverlays(int color) {
         final float luminanceFactor = fetchLuminanceFactorFromSetting();
         final float chromaFactor = fetchChromaFactorFromSetting();
-        final boolean tintBg = fetchTintBackgroundFromSetting();
-        final Integer bgColor = fetchBgColorFromSetting();
+        // Reserved for deferred background tint — see docs/ROM_AI/monet/background-tint-investigation.md
+        fetchTintBackgroundFromSetting();
+        fetchBgColorFromSetting();
         final int adjustedColor = adjustSeedColorForFactors(color, chromaFactor, luminanceFactor);
         mDarkColorScheme = new ColorScheme(adjustedColor, true /* isDark */, mThemeStyle, mContrast);
         mLightColorScheme = new ColorScheme(adjustedColor, false /* isDark */, mThemeStyle,
@@ -701,9 +704,24 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         mSecondaryOverlay = createAccentOverlay();
 
         mDynamicOverlay = createDynamicOverlay();
+
+        /*
+         * FUTURE: Background tint (tint_background + bg_color JSON keys).
+         * See docs/ROM_AI/monet/background-tint-investigation.md
+         *
+         * if (tintBg) {
+         *     int tintColor = (bgColor != null) ? bgColor : mColorScheme.getAccent1().getS500();
+         *     applyBackgroundTintToNeutralOverlay(mNeutralOverlay, tintColor);
+         *     applyBackgroundTintToDynamicOverlay(mDynamicOverlay, tintColor);
+         * }
+         */
     }
 
     private int adjustSeedColorForFactors(int color, float chromaFactor, float luminanceFactor) {
+        return adjustColorForFactors(color, chromaFactor, luminanceFactor);
+    }
+
+    private int adjustColorForFactors(int color, float chromaFactor, float luminanceFactor) {
         if (chromaFactor == 1f && luminanceFactor == 1f) {
             return color;
         }
@@ -716,8 +734,12 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
     protected FabricatedOverlay createNeutralOverlay() {
         FabricatedOverlay overlay = newFabricatedOverlay("neutral");
-        assignTonalPaletteToOverlay("neutral1", overlay, mColorScheme.getNeutral1());
-        assignTonalPaletteToOverlay("neutral2", overlay, mColorScheme.getNeutral2());
+        final float neutralChroma = fetchNeutralChromaFactorFromSetting();
+        final float neutralLuminance = fetchNeutralLuminanceFactorFromSetting();
+        assignTonalPaletteToOverlay("neutral1", overlay, mColorScheme.getNeutral1(),
+                neutralChroma, neutralLuminance);
+        assignTonalPaletteToOverlay("neutral2", overlay, mColorScheme.getNeutral2(),
+                neutralChroma, neutralLuminance);
         return overlay;
     }
 
@@ -731,11 +753,17 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
     private void assignTonalPaletteToOverlay(String name, FabricatedOverlay overlay,
             TonalPalette tonalPalette) {
+        assignTonalPaletteToOverlay(name, overlay, tonalPalette, 1f, 1f);
+    }
+
+    private void assignTonalPaletteToOverlay(String name, FabricatedOverlay overlay,
+            TonalPalette tonalPalette, float chromaFactor, float luminanceFactor) {
         String resourcePrefix = "android:color/system_" + name;
 
         tonalPalette.allShadesMapped.forEach((key, value) -> {
+            int adjusted = adjustColorForFactors(value, chromaFactor, luminanceFactor);
             String resourceName = resourcePrefix + "_" + key;
-            int colorValue = ColorUtils.setAlphaComponent(value, 0xFF);
+            int colorValue = ColorUtils.setAlphaComponent(adjusted, 0xFF);
             overlay.setResourceValue(resourceName, TYPE_INT_COLOR_ARGB8, colorValue,
                     null /* configuration */);
         });
@@ -752,7 +780,36 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         //Custom Colors
         assignColorsToOverlay(overlay, DynamicColors.getCustomColorsMapped(mIsFidelityEnabled),
                 false);
+        if (isExtendedPitchBlackActive()) {
+            applyExtendedPitchBlackToOverlay(overlay);
+        }
         return overlay;
+    }
+
+    private boolean isExtendedPitchBlackActive() {
+        return isNightMode() && LineageSettings.Secure.getIntForUser(
+                mContext.getContentResolver(), LineageSettings.Secure.BERRY_BLACK_THEME,
+                0, mUserTracker.getUserId()) == 1;
+    }
+
+    /** Forces key dark surface tokens to pure black when berry-black theme is enabled. */
+    private void applyExtendedPitchBlackToOverlay(FabricatedOverlay overlay) {
+        final int black = ColorUtils.setAlphaComponent(0xFF000000, 0xFF);
+        final String[] darkSurfaces = {
+                "background_dark",
+                "surface_dark",
+                "surface_container_lowest_dark",
+                "surface_container_low_dark",
+                "surface_container_dark",
+                "surface_container_high_dark",
+                "surface_container_highest_dark",
+                "surface_dim_dark",
+                "surface_bright_dark",
+        };
+        for (String resource : darkSurfaces) {
+            overlay.setResourceValue("android:color/system_" + resource,
+                    TYPE_INT_COLOR_ARGB8, black, null);
+        }
     }
 
     private void assignColorsToOverlay(FabricatedOverlay overlay,
@@ -932,7 +989,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         // - Content intentionally excluded, intended for media player, not system-wide
         @Style.Type List<Integer> validStyles = new ArrayList<>(Arrays.asList(Style.EXPRESSIVE,
                 Style.SPRITZ, Style.TONAL_SPOT, Style.FRUIT_SALAD, Style.RAINBOW, Style.VIBRANT,
-                Style.MONOCHROMATIC));
+                Style.MONOCHROMATIC, Style.CONTENT, Style.FIDELITY));
 
         @Style.Type int style = mThemeStyle;
         final String overlayPackageJson = mSecureSettings.getStringForUser(
@@ -978,6 +1035,30 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             try {
                 JSONObject object = new JSONObject(overlayPackageJson);
                 float res = (float) object.optDouble(OVERLAY_CHROMA_FACTOR, 1d);
+                return res != 0f ? res : 1f;
+            } catch (JSONException | IllegalArgumentException e) {
+                Log.i(TAG, "Failed to parse THEME_CUSTOMIZATION_OVERLAY_PACKAGES.", e);
+            }
+        }
+        return 1f;
+    }
+
+    private float fetchNeutralChromaFactorFromSetting() {
+        return fetchOverlayFloatFactor(OVERLAY_NEUTRAL_CHROMA_FACTOR);
+    }
+
+    private float fetchNeutralLuminanceFactorFromSetting() {
+        return fetchOverlayFloatFactor(OVERLAY_NEUTRAL_LUMINANCE_FACTOR);
+    }
+
+    private float fetchOverlayFloatFactor(String key) {
+        final String overlayPackageJson = mSecureSettings.getStringForUser(
+                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+                mUserTracker.getUserId());
+        if (!TextUtils.isEmpty(overlayPackageJson)) {
+            try {
+                JSONObject object = new JSONObject(overlayPackageJson);
+                float res = (float) object.optDouble(key, 1d);
                 return res != 0f ? res : 1f;
             } catch (JSONException | IllegalArgumentException e) {
                 Log.i(TAG, "Failed to parse THEME_CUSTOMIZATION_OVERLAY_PACKAGES.", e);

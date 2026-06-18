@@ -93,6 +93,14 @@ public class ThemeOverlayApplier implements Dumpable {
 
     static final String OVERLAY_TINT_BACKGROUND = "android.theme.customization.tint_background";
 
+    /** Portable extension: neutral-palette saturation (background surfaces). */
+    static final String OVERLAY_NEUTRAL_CHROMA_FACTOR =
+            "android.theme.customization.neutral_chroma_factor";
+
+    /** Portable extension: neutral-palette lightness (background surfaces). */
+    static final String OVERLAY_NEUTRAL_LUMINANCE_FACTOR =
+            "android.theme.customization.neutral_luminance_factor";
+
     static final String COLOR_SOURCE_PRESET = "preset";
 
     static final String COLOR_SOURCE_HOME = "home_wallpaper";
