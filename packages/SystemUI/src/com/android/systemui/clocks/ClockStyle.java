@@ -69,7 +69,7 @@ public class ClockStyle extends RelativeLayout {
     private static final String TAG_SECONDARY = "secondary";
     private static final String TAG_LIGHT = "light";
     private static final int CLOCK_SHADOW_COLOR = 0x99000000;
-    private static final float LOCKSCREEN_CLOCK_SCALE = 1.07f;
+    private static final float LOCKSCREEN_CLOCK_SCALE = 0.92f;
 
     private final Context mContext;
     private final KeyguardManager mKeyguardManager;
@@ -263,12 +263,9 @@ public class ClockStyle extends RelativeLayout {
             currentClockView = LayoutInflater.from(mContext).inflate(
                     CLOCK_LAYOUTS[mClockStyle], mClockFrame, false);
             RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
-                    mClockStyle == 1 ? ViewGroup.LayoutParams.MATCH_PARENT
-                            : ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (mClockStyle != 1) {
-                lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-            }
+            lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
             mClockFrame.addView(currentClockView, lp);
             applyLockscreenClockScale(currentClockView);
 
