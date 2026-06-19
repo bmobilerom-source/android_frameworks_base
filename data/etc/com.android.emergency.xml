@@ -24,5 +24,7 @@
         <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
         <!-- Required to update emergency gesture settings -->
         <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
+        <!-- SafeAlert: SMS location alerts to emergency contacts -->
+        <permission name="android.permission.SEND_SMS"/>
     </privapp-permissions>
 </permissions>
