@@ -19,6 +19,7 @@ package com.android.systemui.qs.panels.ui.viewmodel
 import androidx.compose.runtime.Immutable
 import com.android.systemui.animation.Expandable
 import com.android.systemui.plugins.qs.QSTile
+import com.android.systemui.plugins.qs.QSTileView
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
 import kotlinx.coroutines.channels.awaitClose
@@ -54,6 +55,10 @@ class TileViewModel(private val tile: QSTile, val spec: TileSpec) {
 
     fun onSecondaryClick() {
         tile.secondaryClick(null)
+    }
+
+    fun initTileView(view: QSTileView) {
+        view.init(tile)
     }
 
     fun startListening(token: Any) = tile.setListening(token, true)

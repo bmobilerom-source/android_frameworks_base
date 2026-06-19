@@ -42,10 +42,12 @@ import com.android.systemui.qs.external.CustomTile;
 import com.android.systemui.qs.logging.QSLogger;
 import com.android.systemui.qs.tiles.FlashlightStrengthTile;
 import com.android.systemui.qs.tiles.RingerModeTile;
+import com.android.systemui.qs.tiles.SafeAlertModeTile;
 import com.android.systemui.qs.tiles.SoundTile;
 import com.android.systemui.qs.tiles.VolumeControlTile;
 import com.android.systemui.qs.tileimpl.QSTileViewImpl;
 import com.android.systemui.qs.tileimpl.RingerQSTileViewImpl;
+import com.android.systemui.qs.tileimpl.SafeAlertQSTileViewImpl;
 import com.android.systemui.qs.tileimpl.SliderQSTileViewImpl;
 import com.android.systemui.qs.tileimpl.SlideableQSTile;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
@@ -428,6 +430,8 @@ public abstract class QSPanelControllerBase<T extends QSPanel> extends ViewContr
             case RingerModeTile.TILE_SPEC:
             case SoundTile.TILE_SPEC:
                 return new RingerQSTileViewImpl(getContext());
+            case SafeAlertModeTile.TILE_SPEC:
+                return new SafeAlertQSTileViewImpl(getContext());
             default:
                 return new QSTileViewImpl(
                         getContext(), collapsedView, longPressEffect);
