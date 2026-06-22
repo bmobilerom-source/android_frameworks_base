@@ -53,7 +53,8 @@ public final class BLocationPrivacyPolicy {
             "android",
             "com.android.settings",
             "com.android.phone",
-            "com.android.systemui"
+            "com.android.systemui",
+            "com.android.emergency"
     );
 
     private final ContentResolver mResolver;
