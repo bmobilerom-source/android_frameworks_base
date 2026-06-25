@@ -228,7 +228,7 @@
          Enable ambient display (doze) by default. -->
     <integer name="def_doze_enabled">1</integer>
 
-    <!-- Default value for Settings.Secure.DOZE_ALWAYS_ON (vendor may override to 1). -->
+    <!-- Default value for Settings.Secure.DOZE_ALWAYS_ON (off by default; Settings enables on opt-in). -->
     <integer name="def_doze_always_on">0</integer>
 
     <!-- Default for Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE -->
