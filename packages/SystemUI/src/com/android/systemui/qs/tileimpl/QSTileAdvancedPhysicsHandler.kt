@@ -7,6 +7,7 @@ import android.os.SystemProperties
 import android.os.Vibrator
 import android.os.VibrationEffect
 import android.content.Context
+import com.android.systemui.custom.SystemAnimationEffects
 
 /**
  * Advanced QS physics handler for individual tiles.
@@ -15,14 +16,16 @@ import android.content.Context
  */
 class QSTileAdvancedPhysicsHandler(private val targetView: View) {
 
-    // ENHANCED: More aggressive squishiness for better tactile feedback
-    private val pressScale: Float = 0.82f  // Much more pronounced depression for maximum squishiness
-    private val pressAlpha: Float = 0.80f  // More noticeable fade for better visual feedback
-    private val pressElevation: Float = -12f  // Stronger push down effect for better depression feel
-    private val releaseDurationMs: Long = 380L  // Longer release for more elasticity
-    private val pressDurationMs: Long = 80L   // Faster press for immediate tactile feedback
-    private val bounceScale: Float = 1.08f  // More pronounced bounce back effect
-    private val bounceDurationMs: Long = 180L  // Longer bounce for better elasticity
+    // Defaults; overridden per user setting via SystemAnimationEffects.
+    private val pressScale: Float get() =
+        SystemAnimationEffects.getQsTilePressScale(targetView.context)
+    private val pressAlpha: Float = 0.80f
+    private val pressElevation: Float = -12f
+    private val releaseDurationMs: Long = 380L
+    private val pressDurationMs: Long = 80L
+    private val bounceScale: Float get() =
+        SystemAnimationEffects.getQsTileBounceScale(targetView.context)
+    private val bounceDurationMs: Long = 180L
     
     // ENHANCED: Shadow parameters for better depth and visual appeal
     private val normalElevation: Float = 8f  // Base shadow elevation for depth
@@ -145,8 +148,8 @@ class QSTileAdvancedPhysicsHandler(private val targetView: View) {
         // Enhanced release with overshoot bounce and shadow
         targetView.animate()
             .setDuration(duration)
-            .scaleX(1.05f) // Overshoot bounce
-            .scaleY(1.05f)
+            .scaleX(bounceScale)
+            .scaleY(bounceScale)
             .alpha(1.0f)
             .translationY(0.0f)
             .withStartAction { targetView.elevation = bounceElevation } // ENHANCED: Enhanced shadow during bounce
@@ -206,8 +209,10 @@ class QSTileAdvancedPhysicsHandler(private val targetView: View) {
     }
 
     private fun isEnabled(): Boolean {
-        // Always enabled by default, can be disabled via sysprop
-        return SystemProperties.getBoolean("sysui.qs.advanced_physics", true)
+        if (!SystemProperties.getBoolean("sysui.qs.advanced_physics", true)) {
+            return false
+        }
+        return SystemAnimationEffects.isQsTilePhysicsEnabled(targetView.context)
     }
     
     /**

@@ -142,6 +142,9 @@ constructor(
     private val startLightRevealCallback =
         namedRunnable("startLightReveal") {
             lightRevealAnimationPlaying = true
+            lightRevealAnimator.duration =
+                com.android.systemui.custom.SystemAnimationEffects
+                    .getScreenOffLightRevealDurationMs(context)
             lightRevealAnimator.start()
         }
 

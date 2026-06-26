@@ -1767,6 +1767,10 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
 
     protected void showChargingAnimation(int batteryLevel, int transmittingBatteryLevel,
             long animationDelay) {
+        if (!com.android.systemui.custom.SystemAnimationEffects
+                .isChargingAnimationEnabled(mContext)) {
+            return;
+        }
         WirelessChargingAnimation.makeWirelessChargingAnimation(mContext, null,
                 transmittingBatteryLevel, batteryLevel,
                 new WirelessChargingAnimation.Callback() {
