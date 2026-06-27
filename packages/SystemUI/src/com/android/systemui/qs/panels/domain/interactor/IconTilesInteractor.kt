@@ -20,6 +20,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.log.LogBuffer
 import com.android.systemui.log.core.LogLevel
+import com.android.systemui.qs.MultiZonePickerTiles
 import com.android.systemui.qs.panels.data.repository.DefaultLargeTilesRepository
 import com.android.systemui.qs.panels.data.repository.LargeTileSpanRepository
 import com.android.systemui.qs.panels.shared.model.PanelsLog
@@ -51,7 +52,9 @@ constructor(
 
     val largeTilesSpan: StateFlow<Int> = largeTilesSpanRepo.span
 
-    fun isIconTile(spec: TileSpec): Boolean = !largeTilesSpecs.value.contains(spec)
+    fun isIconTile(spec: TileSpec): Boolean =
+        !MultiZonePickerTiles.isZonePicker(spec.spec) &&
+            !largeTilesSpecs.value.contains(spec)
 
     fun setLargeTiles(specs: Set<TileSpec>) {
         preferencesInteractor.setLargeTilesSpecs(specs)
@@ -62,6 +65,9 @@ constructor(
     }
 
     fun resize(spec: TileSpec, toIcon: Boolean) {
+        if (MultiZonePickerTiles.isZonePicker(spec.spec)) {
+            return
+        }
         if (!isCurrent(spec)) {
             return
         }

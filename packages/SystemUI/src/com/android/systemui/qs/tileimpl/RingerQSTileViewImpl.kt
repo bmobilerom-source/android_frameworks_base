@@ -31,6 +31,7 @@ import androidx.core.view.updateLayoutParams
 import com.android.settingslib.Utils
 import com.android.systemui.plugins.qs.QSTile
 import com.android.systemui.plugins.qs.QSTileView
+import com.android.systemui.qs.QsTileHaptics
 import com.android.systemui.res.R
 import kotlin.math.abs
 
@@ -64,6 +65,7 @@ class RingerQSTileViewImpl @JvmOverloads constructor(
                     downX = event.x
                     downY = event.y
                     isMoving = false
+                    QsTileHaptics.performPress(this@RingerQSTileViewImpl, vibrator)
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {

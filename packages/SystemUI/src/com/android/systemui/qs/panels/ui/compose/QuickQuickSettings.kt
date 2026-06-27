@@ -30,6 +30,11 @@ import com.android.compose.animation.scene.SceneScope
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.grid.ui.compose.VerticalSpannedGrid
 import com.android.systemui.qs.composefragment.ui.GridAnchor
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.resolveQsGridColumns
+import com.android.systemui.qs.panels.ui.compose.resolveTileIconOnly
+import com.android.systemui.qs.panels.ui.compose.resolveTileSpan
+import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.Tile
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.QuickQuickSettingsViewModel
@@ -53,7 +58,21 @@ fun SceneScope.QuickQuickSettings(
         tiles.forEach { it.startListening(token) }
         onDispose { tiles.forEach { it.stopListening(token) } }
     }
-    val columns = viewModel.columns
+    val qsStyle = rememberQsIosStyle()
+    val columns = qsStyle.resolveQsGridColumns(viewModel.columns)
+    val adjustedTiles =
+        remember(sizedTiles, qsStyle) {
+            sizedTiles.map { sized ->
+                SizedTileImpl(
+                    sized.tile,
+                    qsStyle.resolveTileSpan(
+                        sized.tile.spec.spec,
+                        largeTilesSpan = 2,
+                        layoutPrefersIcon = sized.isIcon,
+                    ),
+                )
+            }
+        }
     var cellIndex = 0
     Box(modifier = modifier) {
         GridAnchor()
@@ -61,15 +80,19 @@ fun SceneScope.QuickQuickSettings(
             columns = columns,
             columnSpacing = dimensionResource(R.dimen.qs_tile_margin_horizontal),
             rowSpacing = dimensionResource(R.dimen.qs_tile_margin_vertical),
-            spans = sizedTiles.fastMap { it.width },
+            spans = adjustedTiles.fastMap { it.width },
             modifier = Modifier.sysuiResTag("qqs_tile_layout"),
         ) { spanIndex ->
-            val it = sizedTiles[spanIndex]
+            val it = adjustedTiles[spanIndex]
             val column = cellIndex % columns
             cellIndex += it.width
             Tile(
                 tile = it.tile,
-                iconOnly = it.isIcon,
+                iconOnly =
+                    qsStyle.resolveTileIconOnly(
+                        it.tile.spec.spec,
+                        it.isIcon,
+                    ),
                 modifier = Modifier.element(it.tile.spec.toElementKey(spanIndex)),
                 squishiness = { squishiness },
                 coroutineScope = scope,

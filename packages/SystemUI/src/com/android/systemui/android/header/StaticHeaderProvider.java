@@ -44,6 +44,7 @@ public class StaticHeaderProvider implements
     private Resources mRes;
     private String mImage;
     private String mPackageName;
+    private Drawable mCachedDrawable;
 
     public StaticHeaderProvider(Context context) {
         mContext = context;
@@ -103,6 +104,7 @@ public class StaticHeaderProvider implements
                 if (needsReload) {
                     mPackageName = newPackageName;
                     mImage = newImage;
+                    mCachedDrawable = null;
                     loadHeaderImage();
 
                     // Try to load the drawable immediately and notify
@@ -123,6 +125,7 @@ public class StaticHeaderProvider implements
                 mRes = null;
                 mImage = null;
                 mPackageName = null;
+                mCachedDrawable = null;
                 Log.i(TAG, "Image cleared");
             }
         } else {
@@ -130,6 +133,7 @@ public class StaticHeaderProvider implements
             mRes = null;
             mImage = null;
             mPackageName = null;
+            mCachedDrawable = null;
         }
     }
 
@@ -137,6 +141,7 @@ public class StaticHeaderProvider implements
     public void enableProvider() {
         // Reload settings when provider is enabled
         settingsChanged(null);
+        mCachedDrawable = null;
         // Force reload resources even if already loaded
         if (mImage != null && mPackageName != null) {
             loadHeaderImage();
@@ -283,8 +288,11 @@ public class StaticHeaderProvider implements
 
     @Override
     public Drawable getCurrent(final Calendar now) {
-        if (mRes == null) {
+        if (mRes == null || mImage == null) {
             return null;
+        }
+        if (mCachedDrawable != null) {
+            return mCachedDrawable;
         }
         if (!Utils.isPackageInstalled(mContext, mPackageName)) {
             Log.w(TAG, "Header pack image " + mImage + " no longer available");
@@ -292,10 +300,18 @@ public class StaticHeaderProvider implements
         }
         try {
             int resId = mRes.getIdentifier(mImage, "drawable", mPackageName);
-            return mRes.getDrawable(resId, null);
-        } catch(Resources.NotFoundException e) {
+            if (resId == 0) {
+                Log.w(TAG, "No drawable found for " + mImage + " in " + mPackageName);
+                return null;
+            }
+            Drawable drawable = mRes.getDrawable(resId, null);
+            if (drawable != null && isValidDrawable(drawable)) {
+                mCachedDrawable = drawable;
+                return drawable;
+            }
+        } catch (Resources.NotFoundException e) {
             Log.w(TAG, "No drawable found for " + mImage + " in " + mPackageName);
-        } catch(Exception e) {
+        } catch (Exception e) {
             Log.e(TAG, "Exception loading drawable", e);
         }
         return null;

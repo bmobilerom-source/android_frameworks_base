@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -80,6 +81,25 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.plugins.qs.QSTile
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
+import com.android.systemui.qs.panels.ui.compose.IosCircularTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.nothingBentoBluetoothColors
+import com.android.systemui.qs.panels.ui.compose.materialLabeledTileColors
+import com.android.systemui.qs.panels.ui.compose.rememberMaterialLabeledDesign
+import com.android.systemui.qs.panels.ui.compose.usesMaterialLabeledStyle
+import com.android.systemui.qs.panels.ui.compose.rememberNothingBentoDesign
+import com.android.systemui.qs.panels.ui.compose.rememberNothingOsDesign
+import com.android.systemui.qs.panels.ui.compose.rememberQsControlCenterDesign
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.usesCapsuleWideTiles
+import com.android.systemui.qs.panels.ui.compose.usesCircularIconTiles
+import com.android.systemui.qs.panels.ui.compose.usesNothingBentoStyle
+import com.android.systemui.qs.panels.ui.compose.usesStockLabelOnlySmallTiles
+import com.android.systemui.qs.panels.ui.compose.usesNothingOsStyle
+import com.android.systemui.qs.panels.ui.compose.usesNothingIosConceptStyle
+import com.android.systemui.qs.panels.ui.compose.isNothingBentoPillTile
+import com.android.systemui.qs.panels.ui.compose.isNothingBentoSquareTile
+import com.android.systemui.qs.panels.ui.compose.NothingBentoBluetoothTileContent
+import com.android.systemui.qs.panels.ui.compose.NothingBentoPillTileContent
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabel
@@ -152,14 +172,39 @@ fun Tile(
     val currentBounceableInfo by rememberUpdatedState(bounceableInfo)
     val resources = resources()
     val uiState = remember(state, resources) { state.toUiState(resources) }
-    val colors = TileDefaults.getColorForState(uiState, iconOnly)
+    val qsIosStyle = rememberQsIosStyle()
+    val colors =
+        when {
+            qsIosStyle.usesMaterialLabeledStyle() ->
+                materialLabeledTileColors(uiState.state)
+            qsIosStyle.usesNothingBentoStyle() && isNothingBentoSquareTile(tile.spec.spec) ->
+                nothingBentoBluetoothColors(uiState.state)
+            else -> TileDefaults.getColorForState(tile.spec.spec, uiState, iconOnly)
+        }
     val hapticsViewModel: TileHapticsViewModel? =
         rememberViewModel(traceName = "TileHapticsViewModel") {
             tileHapticsViewModelFactoryProvider.getHapticsViewModelFactory()?.create(tile)
         }
 
     // TODO(b/361789146): Draw the shapes instead of clipping
-    val tileShape = TileDefaults.animateTileShape(uiState.state)
+    val bentoDesign = rememberNothingBentoDesign()
+    val materialDesign = rememberMaterialLabeledDesign()
+    val tileShape =
+        when {
+            qsIosStyle.usesMaterialLabeledStyle() -> materialDesign.tileShape
+            qsIosStyle.usesNothingBentoStyle() && iconOnly ->
+                RoundedCornerShape(bentoDesign.circleTileSize / 2)
+            qsIosStyle.usesNothingBentoStyle() && isNothingBentoSquareTile(tile.spec.spec) ->
+                bentoDesign.squareShape
+            qsIosStyle.usesNothingBentoStyle() && !iconOnly -> bentoDesign.pillShape
+            else -> TileDefaults.animateTileShape(uiState.state, iconOnly = iconOnly)
+        }
+    val focusCornerSize =
+        if (iconOnly && qsIosStyle.usesCircularIconTiles()) {
+            TileDefaults.circularFocusCornerSize()
+        } else {
+            tileShape.topEnd
+        }
     val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
 
     TileExpandable(
@@ -169,7 +214,7 @@ fun Tile(
         hapticsViewModel = hapticsViewModel,
         modifier =
             modifier
-                .borderOnFocus(color = MaterialTheme.colorScheme.secondary, tileShape.topEnd)
+                .borderOnFocus(color = MaterialTheme.colorScheme.secondary, focusCornerSize)
                 .fillMaxWidth()
                 .bounceable(
                     bounceable = currentBounceableInfo.bounceable,
@@ -178,7 +223,7 @@ fun Tile(
                     orientation = Orientation.Horizontal,
                     bounceEnd = currentBounceableInfo.bounceEnd,
                 ),
-    ) { expandable ->
+    ) { expandable, interactionSource ->
         val longClick: (() -> Unit)? =
             {
                     hapticsViewModel?.setTileInteractionState(
@@ -208,36 +253,68 @@ fun Tile(
             onLongClick = longClick,
             uiState = uiState,
             iconOnly = iconOnly,
+            interactionSource = interactionSource,
         ) {
             val icon = getTileIcon(icon = uiState.icon)
-            if (iconOnly) {
-                SmallTileContent(
-                    icon = icon,
-                    color = colors.icon,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            } else {
-                val iconShape = TileDefaults.animateIconShape(uiState.state)
-                val secondaryClick: (() -> Unit)? =
-                    {
-                            hapticsViewModel?.setTileInteractionState(
-                                TileHapticsViewModel.TileInteractionState.CLICKED
-                            )
-                            tile.onSecondaryClick()
-                        }
-                        .takeIf { uiState.handlesSecondaryClick }
-                LargeTileContent(
-                    label = uiState.label,
-                    secondaryLabel = uiState.secondaryLabel,
-                    icon = icon,
-                    sideDrawable = uiState.sideDrawable,
-                    colors = colors,
-                    iconShape = iconShape,
-                    toggleClick = secondaryClick,
-                    onLongClick = longClick,
-                    accessibilityUiState = uiState.accessibilityUiState,
-                    squishiness = squishiness,
-                )
+            when {
+                qsIosStyle.usesNothingBentoStyle() && iconOnly ->
+                    SmallTileContent(
+                        icon = icon,
+                        color = colors.icon,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                qsIosStyle.usesNothingBentoStyle() &&
+                    isNothingBentoSquareTile(tile.spec.spec) ->
+                    NothingBentoBluetoothTileContent(
+                        uiState = uiState,
+                        icon = icon,
+                        colors = colors,
+                        design = bentoDesign,
+                    )
+                qsIosStyle.usesNothingBentoStyle() &&
+                    !iconOnly &&
+                    isNothingBentoPillTile(tile.spec.spec) ->
+                    NothingBentoPillTileContent(
+                        uiState = uiState,
+                        icon = icon,
+                        colors = colors,
+                        design = bentoDesign,
+                    )
+                iconOnly && qsIosStyle.usesStockLabelOnlySmallTiles() ->
+                    SmallTileLabelOnly(
+                        label = uiState.label,
+                        color = colors.label,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                iconOnly ->
+                    SmallTileContent(
+                        icon = icon,
+                        color = colors.icon,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                else -> {
+                    val iconShape = TileDefaults.animateIconShape(uiState.state)
+                    val secondaryClick: (() -> Unit)? =
+                        {
+                                hapticsViewModel?.setTileInteractionState(
+                                    TileHapticsViewModel.TileInteractionState.CLICKED
+                                )
+                                tile.onSecondaryClick()
+                            }
+                            .takeIf { uiState.handlesSecondaryClick }
+                    LargeTileContent(
+                        label = uiState.label,
+                        secondaryLabel = uiState.secondaryLabel,
+                        icon = icon,
+                        sideDrawable = uiState.sideDrawable,
+                        colors = colors,
+                        iconShape = iconShape,
+                        toggleClick = secondaryClick,
+                        onLongClick = longClick,
+                        accessibilityUiState = uiState.accessibilityUiState,
+                        squishiness = squishiness,
+                    )
+                }
             }
         }
     }
@@ -250,14 +327,20 @@ private fun TileExpandable(
     squishiness: () -> Float,
     hapticsViewModel: TileHapticsViewModel?,
     modifier: Modifier = Modifier,
-    content: @Composable (Expandable) -> Unit,
+    content: @Composable (Expandable, MutableInteractionSource) -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    QsTilePressHapticEffect(interactionSource)
     Expandable(
         color = color(),
         shape = shape,
-        modifier = modifier.clip(shape).verticalSquish(squishiness),
+        modifier =
+            modifier
+                .clip(shape)
+                .verticalSquish(squishiness)
+                .qsTilePressScale(interactionSource),
     ) {
-        content(hapticsViewModel?.createStateAwareExpandable(it) ?: it)
+        content(hapticsViewModel?.createStateAwareExpandable(it) ?: it, interactionSource)
     }
 }
 
@@ -267,17 +350,27 @@ fun TileContainer(
     onLongClick: (() -> Unit)?,
     uiState: TileUiState,
     iconOnly: Boolean,
+    interactionSource: MutableInteractionSource,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val qsStyle = rememberQsIosStyle()
+    val tileHeight =
+        when {
+            qsStyle.usesMaterialLabeledStyle() -> rememberMaterialLabeledDesign().tileHeight
+            qsStyle.usesNothingBentoStyle() -> rememberNothingBentoDesign().tileHeight
+            qsStyle.usesNothingOsStyle() -> rememberNothingOsDesign().tileHeight
+            else -> TileHeight
+        }
     Box(
         modifier =
-            Modifier.height(TileHeight)
+            Modifier.height(tileHeight)
                 .fillMaxWidth()
                 .tileCombinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     uiState = uiState,
                     iconOnly = iconOnly,
+                    interactionSource = interactionSource,
                 )
                 .sysuiResTag(if (iconOnly) TEST_TAG_SMALL else TEST_TAG_LARGE)
                 .tilePadding(),
@@ -333,14 +426,19 @@ fun Modifier.tileCombinedClickable(
     onLongClick: (() -> Unit)?,
     uiState: TileUiState,
     iconOnly: Boolean,
+    interactionSource: MutableInteractionSource,
 ): Modifier {
     val longPressLabel = longPressLabel()
+    // Compose Foundation 1.8+: interactionSource requires indication together.
+    // null indication — press scale / haptics come from QsTilePressFeedback.
     return combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
             onClick = onClick,
             onLongClick = onLongClick,
             onClickLabel = uiState.accessibilityUiState.clickLabel,
             onLongClickLabel = longPressLabel,
-            hapticFeedbackEnabled = !Flags.msdlFeedback(),
+            hapticFeedbackEnabled = false,
         )
         .semantics {
             role = uiState.accessibilityUiState.accessibilityRole
@@ -421,6 +519,37 @@ private object TileDefaults {
         )
 
     @Composable
+    fun getColorForState(spec: String, uiState: TileUiState, iconOnly: Boolean): TileColors {
+        val specActiveBackground =
+            if (uiState.state == STATE_ACTIVE) {
+                SpecAwareTileColors.activeBackgroundForSpec(spec)
+            } else {
+                null
+            }
+        if (specActiveBackground != null) {
+            val onSpec = SpecAwareTileColors.onActiveContentColor(spec)
+            return if (uiState.handlesSecondaryClick && !iconOnly) {
+                TileColors(
+                    background = MaterialTheme.colorScheme.surfaceVariant,
+                    iconBackground = specActiveBackground,
+                    label = MaterialTheme.colorScheme.onSurfaceVariant,
+                    secondaryLabel = MaterialTheme.colorScheme.onSurfaceVariant,
+                    icon = onSpec,
+                )
+            } else {
+                TileColors(
+                    background = specActiveBackground,
+                    iconBackground = specActiveBackground,
+                    label = onSpec,
+                    secondaryLabel = onSpec,
+                    icon = onSpec,
+                )
+            }
+        }
+        return getColorForState(uiState, iconOnly)
+    }
+
+    @Composable
     fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
         return when (uiState.state) {
             STATE_ACTIVE -> {
@@ -449,27 +578,69 @@ private object TileDefaults {
             state = state,
             activeCornerRadius = ActiveIconCornerRadius,
             label = "QSTileCornerRadius",
+            iconOnly = false,
         )
     }
 
     @Composable
-    fun animateTileShape(state: Int): RoundedCornerShape {
+    fun animateTileShape(state: Int, iconOnly: Boolean = false): RoundedCornerShape {
+        val qsIosStyle = rememberQsIosStyle()
+        if (qsIosStyle.usesCapsuleWideTiles() && !iconOnly) {
+            return rememberQsControlCenterDesign().capsuleTileShape
+        }
+        if (qsIosStyle.usesNothingOsStyle() && !iconOnly) {
+            return rememberNothingOsDesign().wideTileShape
+        }
+        if (qsIosStyle.usesNothingIosConceptStyle() && !iconOnly) {
+            return rememberNothingOsDesign().wideTileShape
+        }
+        if (qsIosStyle.usesMaterialLabeledStyle() && !iconOnly) {
+            return rememberMaterialLabeledDesign().tileShape
+        }
         return animateShape(
             state = state,
             activeCornerRadius = ActiveTileCornerRadius,
             label = "QSTileIconCornerRadius",
+            iconOnly = iconOnly,
         )
     }
 
+    /** Full circle focus ring for icon-only tiles in Option 2. */
     @Composable
-    fun animateShape(state: Int, activeCornerRadius: Dp, label: String): RoundedCornerShape {
+    fun circularFocusCornerSize(): CornerSize {
+        val corner = remember {
+            object : CornerSize {
+                override fun toPx(shapeSize: Size, density: Density): Float {
+                    return minOf(shapeSize.width, shapeSize.height) / 2f
+                }
+            }
+        }
+        return corner
+    }
+
+    @Composable
+    fun animateShape(
+        state: Int,
+        activeCornerRadius: Dp,
+        label: String,
+        iconOnly: Boolean = false,
+    ): RoundedCornerShape {
+        val qsIosStyle = rememberQsIosStyle()
+        val nothingDesign = rememberNothingOsDesign()
+        val bentoDesign = rememberNothingBentoDesign()
+        val circularTilesEnabled = qsIosStyle.usesCircularIconTiles()
         val animatedCornerRadius by
             animateDpAsState(
                 targetValue =
-                    if (state == STATE_ACTIVE) {
-                        activeCornerRadius
-                    } else {
-                        InactiveCornerRadius
+                    when {
+                        qsIosStyle.usesNothingBentoStyle() && iconOnly ->
+                            bentoDesign.circleTileSize / 2
+                        qsIosStyle.usesNothingOsStyle() && iconOnly ->
+                            nothingDesign.tileHeight / 2
+                        circularTilesEnabled && iconOnly -> CommonTileDefaults.TileHeight / 2
+                        circularTilesEnabled -> IosCircularTileCornerRadius
+                        state == STATE_ACTIVE -> activeCornerRadius
+                        else -> InactiveCornerRadius
                     },
                 label = label,
             )

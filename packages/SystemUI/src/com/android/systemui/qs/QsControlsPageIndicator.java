@@ -77,7 +77,9 @@ public class QsControlsPageIndicator extends LinearLayout {
     }
 
     public void updateColors(boolean isNightMode) {
-        mAccentColor = mContext.getColor(isNightMode ? R.color.qs_controls_active_color_dark : R.color.lockscreen_widget_active_color_light);
+        mAccentColor = mContext.getColor(isNightMode
+                ? R.color.qs_controls_warning_tile_color_dark
+                : R.color.qs_controls_warning_tile_color_light);
         mBgColor = mContext.getColor(isNightMode ? R.color.qs_controls_bg_color_dark : R.color.qs_controls_bg_color_light);
         setupWithViewPager(mViewPager);
     }

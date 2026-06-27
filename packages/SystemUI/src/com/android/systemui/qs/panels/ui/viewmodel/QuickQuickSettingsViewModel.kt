@@ -26,6 +26,7 @@ import com.android.systemui.qs.panels.domain.interactor.QuickQuickSettingsRowInt
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.splitInRowsSequence
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
+import com.android.systemui.qs.MultiZonePickerTiles
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -99,5 +100,10 @@ constructor(
         fun create(): QuickQuickSettingsViewModel
     }
 
-    private fun TileSpec.width(): Int = if (largeTiles.contains(this)) largeTilesSpan else 1
+    private fun TileSpec.width(): Int =
+        if (MultiZonePickerTiles.isZonePicker(spec) || largeTiles.contains(this)) {
+            largeTilesSpan
+        } else {
+            1
+        }
 }

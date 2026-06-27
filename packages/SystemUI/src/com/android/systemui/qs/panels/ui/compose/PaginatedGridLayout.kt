@@ -47,12 +47,15 @@ import com.android.systemui.development.ui.compose.BuildNumber
 import com.android.systemui.development.ui.viewmodel.BuildNumberViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.panels.dagger.PaginatedBaseLayoutType
-import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
-import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.rememberQsSliderTokens
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
+import com.android.systemui.qs.panels.ui.compose.resolveQsGridColumns
+import com.android.systemui.qs.panels.ui.compose.resolveQsGridRows
+import com.android.systemui.qs.panels.ui.compose.usesMaterialLabeledStyle
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
-import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
+import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
 import com.android.systemui.qs.ui.compose.borderOnFocus
 import javax.inject.Inject
 
@@ -74,8 +77,9 @@ constructor(
             tiles.forEach { it.startListening(token) }
             onDispose { tiles.forEach { it.stopListening(token) } }
         }
-        val columns = viewModel.columns
-        val rows = viewModel.rows
+        val qsStyle = rememberQsIosStyle()
+        val columns = qsStyle.resolveQsGridColumns(viewModel.columns)
+        val rows = qsStyle.resolveQsGridRows(viewModel.rows)
 
         val pages =
             remember(tiles, columns, rows) {
@@ -92,7 +96,7 @@ constructor(
         Column {
             val contentPaddingValue =
                 if (pages.size > 1) {
-                    InterPageSpacing
+                    Dimensions.InterPageSpacing
                 } else {
                     0.dp
                 }
@@ -114,7 +118,7 @@ constructor(
                             false
                         },
                 contentPadding = contentPadding,
-                pageSpacing = if (pages.size > 1) InterPageSpacing else 0.dp,
+                pageSpacing = if (pages.size > 1) Dimensions.InterPageSpacing else 0.dp,
                 beyondViewportPageCount = 1,
                 verticalAlignment = Alignment.Top,
             ) {
@@ -124,8 +128,8 @@ constructor(
             }
             FooterBar(
                 buildNumberViewModelFactory = viewModel.buildNumberViewModelFactory,
+                editModeButtonViewModelFactory = viewModel.editModeButtonViewModelFactory,
                 pagerState = pagerState,
-                editButtonViewModelFactory = viewModel.editModeButtonViewModelFactory,
             )
         }
     }
@@ -139,44 +143,45 @@ private object Dimensions {
 @Composable
 private fun FooterBar(
     buildNumberViewModelFactory: BuildNumberViewModel.Factory,
+    editModeButtonViewModelFactory: EditModeButtonViewModel.Factory,
     pagerState: PagerState,
-    editButtonViewModelFactory: EditModeButtonViewModel.Factory,
 ) {
-    // Use requiredHeight so it won't be squished if the view doesn't quite fit. As this is
-    // expected to be inside a scrollable container, this should not be an issue.
-    // Also, we construct the layout this way to do the following:
-    // * PagerDots is centered in the row, taking as much space as it needs.
-    // * On the start side, we place the BuildNumber, taking as much space as it needs, but
-    //   constrained by the available space left over after PagerDots
-    // * On the end side, we place the edit mode button, with the same constraints as for
-    //   BuildNumber (but it will usually fit, as it's just a square button).
+    val qsStyle = rememberQsIosStyle()
+    val materialLabeled = qsStyle.usesMaterialLabeledStyle()
     Row(
-        modifier = Modifier.requiredHeight(FooterHeight).fillMaxWidth(),
+        modifier = Modifier.requiredHeight(Dimensions.FooterHeight).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = spacedBy(8.dp),
     ) {
-        Row(Modifier.weight(1f)) {
-            BuildNumber(
-                viewModelFactory = buildNumberViewModelFactory,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                modifier =
-                    Modifier.borderOnFocus(
-                            color = MaterialTheme.colorScheme.secondary,
-                            cornerSize = CornerSize(1.dp),
-                        )
-                        .wrapContentSize(),
-            )
+        if (materialLabeled) {
             Spacer(modifier = Modifier.weight(1f))
+        } else {
+            Row(Modifier.weight(1f)) {
+                BuildNumber(
+                    viewModelFactory = buildNumberViewModelFactory,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier.borderOnFocus(
+                                color = MaterialTheme.colorScheme.secondary,
+                                cornerSize = CornerSize(1.dp),
+                            )
+                            .wrapContentSize(),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
         }
         PagerDots(
             pagerState = pagerState,
             activeColor = MaterialTheme.colorScheme.primary,
-            nonActiveColor = MaterialTheme.colorScheme.surfaceVariant,
+            nonActiveColor = rememberQsSliderTokens().track,
             modifier = Modifier.wrapContentWidth(),
         )
         Row(Modifier.weight(1f)) {
             Spacer(modifier = Modifier.weight(1f))
-            EditModeButton(viewModelFactory = editButtonViewModelFactory)
+            EditModeButton(
+                viewModelFactory = editModeButtonViewModelFactory,
+                iconTint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

@@ -957,7 +957,7 @@ systemui_optimized_java_defaults {
     },
 }
 
-android_app {
+    android_app {
     name: "SystemUI",
     defaults: [
         "platform_app_defaults",
@@ -968,6 +968,9 @@ android_app {
         "SystemUI-core",
     ],
     resource_dirs: [],
+    asset_dirs: [
+        "assets",
+    ],
 
     use_resource_processor: true,
     platform_apis: true,

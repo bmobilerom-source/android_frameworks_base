@@ -35,6 +35,11 @@ import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.ui.compose.PaginatableGridLayout
 import com.android.systemui.qs.panels.ui.compose.bounceableInfo
 import com.android.systemui.qs.panels.ui.compose.rememberEditListState
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.resolveQsGridColumns
+import com.android.systemui.qs.panels.ui.compose.resolveTileIconOnly
+import com.android.systemui.qs.panels.ui.compose.resolveTileSpan
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.Tile
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
@@ -76,9 +81,18 @@ constructor(
                 viewModel.columnsWithMediaViewModelFactory.create(LOCATION_QS)
             }
 
-        val columns = columnsWithMediaViewModel.columns
+        val qsStyle = rememberQsIosStyle()
+        val columns =
+            qsStyle.resolveQsGridColumns(columnsWithMediaViewModel.columns)
         val largeTilesSpan by iconTilesViewModel.largeTilesSpanState
-        val sizedTiles = tiles.map { SizedTileImpl(it, it.spec.width(largeTilesSpan)) }
+        val sizedTiles =
+            tiles.map { tile ->
+                val layoutIcon = iconTilesViewModel.isIconTile(tile.spec)
+                SizedTileImpl(
+                    tile,
+                    qsStyle.resolveTileSpan(tile.spec.spec, largeTilesSpan, layoutIcon),
+                )
+            }
         val bounceables =
             remember(sizedTiles) { List(sizedTiles.size) { BounceableTileViewModel() } }
         val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
@@ -96,7 +110,11 @@ constructor(
             cellIndex += it.width
             Tile(
                 tile = it.tile,
-                iconOnly = iconTilesViewModel.isIconTile(it.tile.spec),
+                iconOnly =
+                    qsStyle.resolveTileIconOnly(
+                        it.tile.spec.spec,
+                        iconTilesViewModel.isIconTile(it.tile.spec),
+                    ),
                 modifier = Modifier.element(it.tile.spec.toElementKey(spanIndex)),
                 squishiness = { squishiness },
                 tileHapticsViewModelFactoryProvider = tileHapticsViewModelFactoryProvider,
@@ -128,7 +146,8 @@ constructor(
             rememberViewModel(traceName = "InfiniteGridLayout.EditTileGrid") {
                 viewModel.columnsWithMediaViewModelFactory.createWithoutMediaTracking()
             }
-        val columns = columnsViewModel.columns
+        val qsStyle = rememberQsIosStyle()
+        val columns = qsStyle.resolveQsGridColumns(columnsViewModel.columns)
         val largeTilesSpan by iconTilesViewModel.largeTilesSpanState
         val largeTiles by iconTilesViewModel.largeTiles.collectAsStateWithLifecycle()
 

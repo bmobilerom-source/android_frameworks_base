@@ -37,9 +37,12 @@ import android.provider.CalendarContract
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.DisplayCutout
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.motion.widget.MotionLayout
@@ -78,8 +81,14 @@ import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.NextAlarmController
 import com.android.systemui.statusbar.policy.VariableDateView
 import com.android.systemui.statusbar.policy.VariableDateViewController
+import com.android.systemui.statusbar.StatusBarState
+import com.android.systemui.statusbar.SysuiStatusBarStateController
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.util.ViewController
 import com.android.systemui.android.header.StatusBarHeaderMachine
+import com.android.systemui.android.header.QsHeaderAnimatable
+import com.android.systemui.qs.panels.ui.compose.QsPanelBackgroundImageHost
+import com.android.systemui.qs.panels.ui.compose.computeQsHeaderBackgroundHeightPx
 import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Named
@@ -114,6 +123,8 @@ constructor(
     private val nextAlarmController: NextAlarmController,
     private val activityStarter: ActivityStarter,
     private val statusOverlayHoverListenerFactory: StatusOverlayHoverListenerFactory,
+    private val keyguardStateController: KeyguardStateController,
+    private val statusBarStateController: SysuiStatusBarStateController,
 ) : ViewController<View>(header), Dumpable {
 
     private val insetsProvider = insetsProviderStore.defaultDisplay
@@ -232,8 +243,11 @@ constructor(
     /** Expansion fraction of the QQS <-> QS animation. */
     var qsExpandedFraction = -1f
         set(value) {
-            if (visible && field != value) {
-                field = value
+            if (field == value) {
+                return
+            }
+            field = value
+            if (visible) {
                 iconContainer.setQsExpansionTransitioning(value > 0f && value < 1.0f)
                 updatePosition()
                 updateIgnoredSlots()
@@ -279,6 +293,20 @@ constructor(
                 val update =
                     combinedShadeHeadersConstraintManager.privacyChipVisibilityConstraints(visible)
                 header.updateAllConstraints(update)
+            }
+        }
+
+    private val keyguardCallback =
+        object : KeyguardStateController.Callback {
+            override fun onKeyguardShowingChanged() {
+                updateHeaderImageVisibility()
+            }
+        }
+
+    private val statusBarStateCallback =
+        object : com.android.systemui.plugins.statusbar.StatusBarStateController.StateListener {
+            override fun onStateChanged(newState: Int) {
+                updateHeaderImageVisibility()
             }
         }
 
@@ -357,6 +385,8 @@ constructor(
         // Hide the default date when custom clock is enabled, to prevent double-date
         date.visibility = if (isCustomClockEnabled) View.GONE else View.VISIBLE
 
+        customClock.visibility = if (isCustomClockEnabled) View.VISIBLE else View.GONE
+
         if (!isCustomClockEnabled) {
             val colorStateList = ColorStateList.valueOf(Color.WHITE)
             clock.setTextColor(colorStateList)
@@ -364,9 +394,7 @@ constructor(
 
         loadConstraints()
         updateCarrierGroupPadding()
-        if (isCustomClockEnabled) {
-            customClock.updateExpandedState(qsExpandedFraction)
-        }
+        updatePosition()
     }
 
     private fun isCustomQsClockEnabled(): Boolean {
@@ -376,103 +404,141 @@ constructor(
     }
 
     private fun isOnKeyguard(): Boolean {
-        // Check if we're on keyguard by looking for keyguard-specific views
-        val root = header.rootView
-        val keyguardStatus = root.findViewById<View?>(com.android.systemui.res.R.id.keyguard_status_view)
-        val keyguardBottom = root.findViewById<View?>(com.android.systemui.res.R.id.keyguard_bottom_area)
-        val qsPanel = root.findViewById<View?>(com.android.systemui.res.R.id.quick_settings_panel)
-        
-        // If keyguard views are visible OR QS panel is not visible, we're on keyguard
-        return (keyguardStatus?.visibility == View.VISIBLE) || 
-               (keyguardBottom?.visibility == View.VISIBLE) ||
-               (qsPanel?.visibility != View.VISIBLE)
+        when (statusBarStateController.state) {
+            StatusBarState.KEYGUARD,
+            StatusBarState.SHADE_LOCKED -> return true
+        }
+        // Do not infer keyguard from view visibility — keyguard views stay visible in SHADE_LOCKED
+        // and that heuristic caused layout/padding thrash when opening QS on the lockscreen.
+        return keyguardStateController.isShowing && !qsVisible
     }
 
     private fun isHeaderImageEnabled(): Boolean {
-        return Settings.System.getIntForUser(
-            context.contentResolver, Settings.System.STATUS_BAR_CUSTOM_HEADER, 0, UserHandle.USER_CURRENT
-        ) == 1
+        return QsPanelBackgroundImageHost.isCustomHeaderImageEnabled(context)
     }
 
-    /**
-     * Map QS header settings to an alpha value for the full QS background image.
-     *
-     * - Shadow (0..3) controls how dark the image is (higher = darker / more transparent).
-     * - Height (compact/default/tall/full) is repurposed as background "strength", giving
-     *   a bit more punch when users pick taller headers.
-     */
     private fun computeHeaderBackgroundAlpha(): Float {
-        val resolver = context.contentResolver
+        return QsPanelBackgroundImageHost.computeHeaderImageAlpha(context)
+    }
 
-        // Shadow: 0 (disabled) .. 3 (heavy)
-        val shadow = Settings.System.getIntForUser(
-            resolver,
-            Settings.System.STATUS_BAR_CUSTOM_HEADER_SHADOW,
-            0,
-            UserHandle.USER_CURRENT
-        )
+    /** crDroid-style header band height (setting dp + status bar). */
+    private fun computeHeaderBandHeightPx(): Int = computeQsHeaderBackgroundHeightPx(context)
 
-        // Base alpha from shadow (brighter to dimmer)
-        val baseAlpha = when (shadow) {
-            1 -> 0.55f
-            2 -> 0.4f
-            3 -> 0.25f
-            else -> 0.7f
+    private fun applyHeaderStripLayout(stripIv: ImageView) {
+        val heightPx = computeHeaderBandHeightPx()
+        val lp =
+            stripIv.layoutParams
+                ?: ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx)
+        lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+        lp.height = heightPx
+        stripIv.layoutParams = lp
+        stripIv.scaleType = ImageView.ScaleType.CENTER_CROP
+    }
+
+    private fun findQsPanelBackgroundImage(): android.widget.ImageView? {
+        QsPanelBackgroundImageHost.get()?.let { return it }
+        var view =
+            header.rootView.findViewById<View?>(com.android.systemui.res.R.id.qs_panel_background_image)
+        if (view == null) {
+            val container =
+                header.rootView.findViewById<View?>(
+                    com.android.systemui.res.R.id.quick_settings_container
+                )
+            view = container?.findViewById(com.android.systemui.res.R.id.qs_panel_background_image)
+        }
+        return view as? android.widget.ImageView
+    }
+
+    private fun shouldShowHeaderBackground(): Boolean {
+        if (!isHeaderImageEnabled()) {
+            return false
+        }
+        // Hide only on keyguard when QS is not showing; show on lockscreen QS (SHADE_LOCKED).
+        if (statusBarStateController.state == StatusBarState.KEYGUARD && !qsVisible) {
+            return false
+        }
+        return qsVisible || shadeExpandedFraction > 0f || header.visibility == View.VISIBLE
+    }
+
+    private fun applyHeaderDrawable(headerImage: android.graphics.drawable.Drawable?) {
+        val alpha = computeHeaderBackgroundAlpha()
+        val show = shouldShowHeaderBackground() && headerImage != null
+
+        // Primary: Compose full-panel background (qs_panel_background_image host).
+        QsPanelBackgroundImageHost.applyDrawable(context, headerImage, show)
+
+        qsPanelBackgroundImage = findQsPanelBackgroundImage()
+        val panelIv = qsPanelBackgroundImage as? android.widget.ImageView
+        if (panelIv != null) {
+            QsPanelBackgroundImageHost.applyLayout(context, panelIv)
+            if (headerImage != null) {
+                if (panelIv.drawable !== headerImage) {
+                    panelIv.setImageDrawable(headerImage)
+                }
+                panelIv.alpha = alpha
+                QsHeaderAnimatable.setRunning(headerImage, show)
+            }
+            panelIv.visibility = if (show) View.VISIBLE else View.GONE
         }
 
-        // Height: use as a soft strength factor; compact headers = softer background,
-        // tall/full headers = stronger image
-        val height = Settings.System.getIntForUser(
-            resolver,
-            Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT,
-            142,
-            UserHandle.USER_CURRENT
-        ).coerceIn(80, 260)
-
-        val strength = when {
-            height <= 120 -> 0.8f
-            height <= 160 -> 1.0f
-            height <= 200 -> 1.1f
-            else -> 1.2f
+        // Also keep legacy shade-header strip in sync when present.
+        val stripIv = qsHeaderImage as? android.widget.ImageView
+        if (stripIv != null) {
+            applyHeaderStripLayout(stripIv)
+            if (headerImage != null) {
+                if (stripIv.drawable !== headerImage) {
+                    stripIv.setImageDrawable(headerImage)
+                }
+                stripIv.alpha = alpha
+            }
+            // Prefer Compose full-panel background; keep strip as fallback only.
+            val useStrip = show && QsPanelBackgroundImageHost.get() == null
+            stripIv.visibility = if (useStrip) View.VISIBLE else View.GONE
+            QsHeaderAnimatable.setRunning(stripIv.drawable, useStrip)
         }
-
-        // When QS is fully expanded, use full opacity for full panel coverage
-        val isQsFullyExpanded = isQsPanelVisible()
-        val finalAlpha = if (isQsFullyExpanded) {
-            // Fully expanded - use higher alpha for full visibility (0.8-1.0)
-            (baseAlpha * strength).coerceIn(0.8f, 1.0f)
-        } else {
-            // Collapsed - use lower alpha for subtle background (0.15-0.9)
-            (baseAlpha * strength).coerceIn(0.15f, 0.9f)
-        }
-        
-        return finalAlpha
     }
 
     private fun updateHeaderImageVisibility() {
-        // Hide small header strip on keyguard to avoid showing it on lockscreen
-        val shouldShowHeaderStrip = isHeaderImageEnabled() && !isOnKeyguard()
-        qsHeaderImage?.visibility = if (shouldShowHeaderStrip) View.VISIBLE else View.GONE
-        
-        // Panel background should be visible when header is enabled OR when it has an image
-        // The panel background is the full QS background, not just the small header strip
-        val panelIv = qsPanelBackgroundImage as? android.widget.ImageView
+        val show = shouldShowHeaderBackground()
+
+        val panelIv = findQsPanelBackgroundImage()
+        qsPanelBackgroundImage = panelIv
         if (panelIv != null) {
+            QsPanelBackgroundImageHost.applyLayout(context, panelIv)
             val hasImage = panelIv.drawable != null
-            val shouldShowPanel = isHeaderImageEnabled() || hasImage
-            panelIv.visibility = if (shouldShowPanel) View.VISIBLE else View.GONE
-            
-            // If header is enabled but image isn't loaded yet, ensure it gets loaded
+            val shouldShowPanel = show && (hasImage || isHeaderImageEnabled())
+            panelIv.visibility = if (shouldShowPanel && hasImage) View.VISIBLE else View.GONE
+            if (shouldShowPanel && hasImage) {
+                panelIv.alpha = computeHeaderBackgroundAlpha()
+            }
+            QsHeaderAnimatable.setRunning(panelIv.drawable, shouldShowPanel && hasImage)
+            QsPanelBackgroundImageHost.applyDrawable(
+                context,
+                panelIv.drawable,
+                shouldShowPanel && hasImage,
+            )
+
             if (isHeaderImageEnabled() && !hasImage) {
-                android.util.Log.d("ShadeHeaderController", "Header enabled but no image, triggering load")
-                // Trigger header machine to load image
                 (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
             }
-        } else {
-            // View not found - try to find it again
-            qsPanelBackgroundImage = header.rootView.findViewById(com.android.systemui.res.R.id.qs_panel_background_image)
-            if (qsPanelBackgroundImage != null && isHeaderImageEnabled()) {
-                (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
+        }
+
+        val stripIv = qsHeaderImage as? android.widget.ImageView
+        if (stripIv != null) {
+            applyHeaderStripLayout(stripIv)
+            val useStrip = show && panelIv == null && stripIv.drawable != null
+            stripIv.visibility = if (useStrip) View.VISIBLE else View.GONE
+            QsHeaderAnimatable.setRunning(stripIv.drawable, useStrip)
+        }
+
+        if (show && panelIv == null && (qsHeaderImage as? android.widget.ImageView)?.drawable == null) {
+            header.post {
+                val drawable = (headerMachine as? StatusBarHeaderMachine)?.getCurrent()
+                if (drawable != null) {
+                    applyHeaderDrawable(drawable)
+                } else {
+                    (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
+                }
             }
         }
     }
@@ -573,6 +639,8 @@ constructor(
         demoModeController.addCallback(demoModeReceiver)
         statusBarIconController.addIconGroup(iconManager)
         nextAlarmController.addCallback(nextAlarmCallback)
+        keyguardStateController.addCallback(keyguardCallback)
+        statusBarStateController.addCallback(statusBarStateCallback)
         updateResources()
         systemIconsHoverContainer.setOnHoverListener(
             statusOverlayHoverListenerFactory.createListener(systemIconsHoverContainer)
@@ -584,49 +652,7 @@ constructor(
         // Subscribe header machine
         headerObserver = object: StatusBarHeaderMachine.IStatusBarHeaderMachineObserver {
             override fun updateHeader(headerImage: android.graphics.drawable.Drawable?, force: Boolean) {
-                // Try to find panel background image if not found yet - try multiple times
-                if (qsPanelBackgroundImage == null) {
-                    qsPanelBackgroundImage =
-                        header.rootView.findViewById(com.android.systemui.res.R.id.qs_panel_background_image)
-                }
-                
-                // If still not found, try from different root
-                if (qsPanelBackgroundImage == null) {
-                    val container = header.rootView.findViewById<View?>(com.android.systemui.res.R.id.quick_settings_container)
-                    qsPanelBackgroundImage = container?.findViewById(com.android.systemui.res.R.id.qs_panel_background_image)
-                }
-                
-                val panelIv = qsPanelBackgroundImage as? android.widget.ImageView
-
-                // Use header image as full QS background, with alpha controlled by
-                // QS header settings (shadow + height).
-                if (panelIv != null && headerImage != null) {
-                    panelIv.setImageDrawable(headerImage)
-                    panelIv.alpha = computeHeaderBackgroundAlpha()
-                    // Always make visible when we have an image
-                    android.util.Log.d("ShadeHeaderController", "Setting panel background image - drawable: $headerImage, alpha: ${panelIv.alpha}, scaleType: ${panelIv.scaleType}")
-                    // #region agent log
-                    try {
-                        val fw = java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true)
-                        fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"ShadeHeaderController.kt:584\",\"message\":\"Setting panel background image\",\"data\":{\"drawableType\":\"" + headerImage.javaClass.simpleName + "\",\"alpha\":" + panelIv.alpha + ",\"scaleType\":\"" + panelIv.scaleType + "\",\"imageViewSize\":\"" + panelIv.width + "x" + panelIv.height + "\"},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n")
-                        fw.close()
-                    } catch (e: Exception) {
-                        android.util.Log.d("ShadeHeaderController", "Log write failed", e)
-                    }
-                    // #endregion
-                    panelIv.visibility = android.view.View.VISIBLE
-                    android.util.Log.d("ShadeHeaderController", "Header image applied: ${headerImage.intrinsicWidth}x${headerImage.intrinsicHeight}, alpha=${panelIv.alpha}, visible=${panelIv.visibility}")
-                } else {
-                    android.util.Log.w("ShadeHeaderController", "Cannot apply header: panelIv=${panelIv != null}, headerImage=${headerImage != null}, qsPanelBackgroundImage=${qsPanelBackgroundImage != null}")
-                    // If panel view exists but image is null, try to trigger reload
-                    if (panelIv != null && headerImage == null && isHeaderImageEnabled()) {
-                        android.util.Log.d("ShadeHeaderController", "Header image is null but header is enabled, triggering reload")
-                        (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
-                    } else if (qsPanelBackgroundImage == null) {
-                        android.util.Log.e("ShadeHeaderController", "qs_panel_background_image view not found in root view!")
-                    }
-                }
-                // Small header strip is handled separately; we don't touch it here.
+                applyHeaderDrawable(headerImage)
             }
             override fun disableHeader() {
                 // no-op
@@ -642,6 +668,13 @@ constructor(
         }
         
         (headerMachine as? StatusBarHeaderMachine)?.addObserver(headerObserver)
+        QsPanelBackgroundImageHost.setOnViewRegisteredListener {
+            updateHeaderImageVisibility()
+            val drawable = (headerMachine as? StatusBarHeaderMachine)?.getCurrent()
+            if (drawable != null) {
+                headerObserver?.updateHeader(drawable, true)
+            }
+        }
         // Force update enablement to ensure header loads immediately
         (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
         // Also trigger a manual update to ensure image is applied
@@ -657,8 +690,10 @@ constructor(
         // Register ContentObserver to watch for header image setting changes
         headerImageSettingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
+                if (selfChange) {
+                    return
+                }
                 updateHeaderImageVisibility()
-                // Also refresh header machine to reload image if needed
                 (headerMachine as? StatusBarHeaderMachine)?.updateEnablement()
             }
         }
@@ -675,7 +710,25 @@ constructor(
             UserHandle.USER_CURRENT
         )
         context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.STATUS_BAR_FILE_HEADER_IMAGE),
+            false,
+            headerImageSettingsObserver,
+            UserHandle.USER_CURRENT
+        )
+        context.contentResolver.registerContentObserver(
             Settings.System.getUriFor(Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER),
+            false,
+            headerImageSettingsObserver,
+            UserHandle.USER_CURRENT
+        )
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT),
+            false,
+            headerImageSettingsObserver,
+            UserHandle.USER_CURRENT
+        )
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.STATUS_BAR_CUSTOM_HEADER_SHADOW),
             false,
             headerImageSettingsObserver,
             UserHandle.USER_CURRENT
@@ -704,10 +757,13 @@ constructor(
         demoModeController.removeCallback(demoModeReceiver)
         statusBarIconController.removeIconGroup(iconManager)
         nextAlarmController.removeCallback(nextAlarmCallback)
+        keyguardStateController.removeCallback(keyguardCallback)
+        statusBarStateController.removeCallback(statusBarStateCallback)
         systemIconsHoverContainer.setOnHoverListener(null)
         // tunerService.removeTunable(this) // Disabled - TunerService not available
         headerObserver?.let { (headerMachine as? StatusBarHeaderMachine)?.removeObserver(it) }
         headerObserver = null
+        QsPanelBackgroundImageHost.setOnViewRegisteredListener(null)
         // Unregister ContentObserver
         headerImageSettingsObserver?.let {
             context.contentResolver.unregisterContentObserver(it)
@@ -786,10 +842,7 @@ constructor(
     }
 
     fun onCustomHeaderLayoutChanged() {
-        updateCarrierGroupPadding()
-        if (isCustomQsClockEnabled()) {
-            customClock.updateExpandedState(qsExpandedFraction)
-        }
+        updateQsHeaderClockDateVisibility()
     }
 
     private fun updateCarrierGroupPadding() {
@@ -919,13 +972,12 @@ constructor(
 
     private fun updatePosition() {
         if (!largeScreenActive && visible) {
-            logInstantEvent("updatePosition: $qsExpandedFraction")
-            header.progress = qsExpandedFraction
+            val fraction = qsExpandedFraction.coerceIn(0f, 1f)
+            logInstantEvent("updatePosition: $fraction")
+            header.progress = fraction
             updateBatteryMode()
-            if (isCustomQsClockEnabled()) {
-                customClock.updateExpandedState(qsExpandedFraction)
-                updateCarrierGroupPadding()
-            }
+            customClock.updateExpandedState(fraction)
+            updateCarrierGroupPadding()
         }
     }
 

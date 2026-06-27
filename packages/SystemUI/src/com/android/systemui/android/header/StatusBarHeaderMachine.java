@@ -124,6 +124,9 @@ public class StatusBarHeaderMachine {
             mContext.getContentResolver().registerContentObserver(Settings.System.getUriFor(
                     Settings.System.STATUS_BAR_FILE_HEADER_IMAGE),
                     false, this, UserHandle.USER_ALL);
+            mContext.getContentResolver().registerContentObserver(Settings.System.getUriFor(
+                    Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT),
+                    false, this, UserHandle.USER_ALL);
         }
 
         @Override
@@ -147,7 +150,11 @@ public class StatusBarHeaderMachine {
                         if (uri != null && (uri.equals(Settings.System.getUriFor(
                                 Settings.System.STATUS_BAR_CUSTOM_HEADER_IMAGE)) ||
                                 uri.equals(Settings.System.getUriFor(
-                                Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER)))) {
+                                Settings.System.STATUS_BAR_FILE_HEADER_IMAGE)) ||
+                                uri.equals(Settings.System.getUriFor(
+                                Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER)) ||
+                                uri.equals(Settings.System.getUriFor(
+                                Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT)))) {
                             doUpdateStatusHeaderObservers(true);
                         }
                     } catch (Exception e) {
@@ -162,6 +169,8 @@ public class StatusBarHeaderMachine {
 
     public StatusBarHeaderMachine(Context context) {
         mContext = context;
+        QsHeaderImageKeep.touch();
+        QsHeaderAnimKeep.touch();
         DaylightHeaderProvider defaultProvider = new DaylightHeaderProvider(context);
         addProvider(defaultProvider);
         mDefaultProviderName = defaultProvider.getName();

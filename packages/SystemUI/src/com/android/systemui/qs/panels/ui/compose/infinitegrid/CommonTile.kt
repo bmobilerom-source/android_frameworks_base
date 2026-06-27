@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -192,6 +193,23 @@ fun LargeTileLabels(
 }
 
 @Composable
+fun SmallTileLabelOnly(
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val animatedColor by animateColorAsState(color, label = "QSTileLabelOnlyColor")
+    BasicText(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = { animatedColor },
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
 fun SmallTileContent(
     modifier: Modifier = Modifier,
     icon: Icon,
@@ -250,12 +268,12 @@ fun SmallTileContent(
 }
 
 object CommonTileDefaults {
-    val IconSize = 32.dp
-    val LargeTileIconSize = 28.dp
-    val SideIconWidth = 32.dp
-    val SideIconHeight = 20.dp
-    val ToggleTargetSize = 56.dp
-    val TileHeight = 72.dp
+    val IconSize = 27.dp
+    val LargeTileIconSize = 24.dp
+    val SideIconWidth = 27.dp
+    val SideIconHeight = 17.dp
+    val ToggleTargetSize = 50.dp
+    val TileHeight = 65.dp
     val TilePadding = 8.dp
     val TileArrangementPadding = 6.dp
     val InactiveCornerRadius = 50.dp

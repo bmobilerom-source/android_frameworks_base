@@ -41,6 +41,8 @@ import android.hardware.camera2.CameraManager;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
+import android.os.Vibrator;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.widget.FrameLayout;
@@ -49,20 +51,17 @@ import android.widget.TextView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.KeyEvent;
 
 import com.android.internal.graphics.ColorUtils;
-
-import com.android.settingslib.Utils;
 
 import com.android.systemui.Dependency;
 import com.android.systemui.res.R;
 import com.android.systemui.animation.view.LaunchableImageView;
 import com.android.systemui.util.ActivityLauncherUtils;
 import com.android.systemui.util.MediaSessionSelector;
-import com.android.systemui.media.dialog.MediaOutputDialog;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
-import com.android.systemui.qs.VerticalSlider;
 import com.android.systemui.statusbar.policy.FlashlightController;
 import com.android.systemui.statusbar.NotificationMediaManager;
 
@@ -73,9 +72,6 @@ import androidx.viewpager.widget.ViewPager;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import android.os.SystemClock;
-import android.view.KeyEvent;
 
 public class QsControlsView extends FrameLayout {
 
@@ -125,10 +121,12 @@ public class QsControlsView extends FrameLayout {
     private Handler mHandler;
     private Runnable mMediaUpdater;
     private boolean mMediaPollingStarted = false;
+    private Vibrator mVibrator;
 
     public QsControlsView(Context context, AttributeSet attrs) {
         super(context, attrs);
         mContext = context;
+        mVibrator = (Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE);
         cameraManager = (CameraManager) mContext.getSystemService(Context.CAMERA_SERVICE);
         mPagerLayout = LayoutInflater.from(mContext).inflate(R.layout.qs_controls_tile_pager, null);
         try {
@@ -295,20 +293,40 @@ public class QsControlsView extends FrameLayout {
     }
 
     private void setClickListeners() {
-        mTorch.setOnClickListener(view -> toggleFlashlight());
-        mClockTimer.setOnClickListener(view -> launchActivitySafely(() -> 
-            mActivityLauncherUtils.launchTimer()));
-        mCalculator.setOnClickListener(view -> launchActivitySafely(() -> 
-            mActivityLauncherUtils.launchCalculatorVendor()));
+        mTorch.setOnClickListener(view -> {
+            performWidgetHaptic();
+            toggleFlashlight();
+        });
+        mClockTimer.setOnClickListener(view -> {
+            performWidgetHaptic();
+            launchActivitySafely(() -> mActivityLauncherUtils.launchTimer());
+        });
+        mCalculator.setOnClickListener(view -> {
+            performWidgetHaptic();
+            launchActivitySafely(() -> mActivityLauncherUtils.launchStudyHelperPage());
+        });
         // Voice button opens Sound settings
-        mVoiceAssist.setOnClickListener(view -> launchActivitySafely(() -> 
-            mActivityLauncherUtils.launchSoundSettings()));
+        mVoiceAssist.setOnClickListener(view -> {
+            performWidgetHaptic();
+            launchActivitySafely(() -> mActivityLauncherUtils.launchSoundSettings());
+        });
         // Big blue round (camera view) opens Camera
-        mCamera.setOnClickListener(view -> launchActivitySafely(() -> 
-            mActivityLauncherUtils.launchCamera()));
-        mSettingsButton.setOnClickListener(mSettingsOnClickListener);
-        mRunningServiceButton.setOnClickListener(mSettingsOnClickListener);
-        mInterfaceButton.setOnClickListener(mSettingsOnClickListener);
+        mCamera.setOnClickListener(view -> {
+            performWidgetHaptic();
+            launchActivitySafely(() -> mActivityLauncherUtils.launchCamera());
+        });
+        mSettingsButton.setOnClickListener(view -> {
+            performWidgetHaptic();
+            mSettingsOnClickListener.onClick(view);
+        });
+        mRunningServiceButton.setOnClickListener(view -> {
+            performWidgetHaptic();
+            mSettingsOnClickListener.onClick(view);
+        });
+        mInterfaceButton.setOnClickListener(view -> {
+            performWidgetHaptic();
+            mSettingsOnClickListener.onClick(view);
+        });
         mMediaPlayBtn.setOnClickListener(view -> performMediaAction(MediaAction.TOGGLE_PLAYBACK));
         mMediaPrevBtn.setOnClickListener(view -> performMediaAction(MediaAction.PLAY_PREVIOUS));
         mMediaNextBtn.setOnClickListener(view -> performMediaAction(MediaAction.PLAY_NEXT));
@@ -573,6 +591,7 @@ public class QsControlsView extends FrameLayout {
         };
 
         mViewPager.setAdapter(pagerAdapter);
+        mViewPager.setOffscreenPageLimit(2);
         mAccessPageIndicator.setupWithViewPager(mViewPager);
         mMediaPageIndicator.setupWithViewPager(mViewPager);
         mWidgetsPageIndicator.setupWithViewPager(mViewPager);
@@ -594,7 +613,9 @@ public class QsControlsView extends FrameLayout {
     }
 
     public void updateColors() {
-        mAccentColor = mContext.getResources().getColor(isNightMode() ? R.color.qs_controls_active_color_dark : R.color.lockscreen_widget_active_color_light);
+        mAccentColor = mContext.getColor(isNightMode()
+                ? R.color.qs_controls_warning_tile_color_dark
+                : R.color.qs_controls_warning_tile_color_light);
         mBgColor = mContext.getResources().getColor(isNightMode() ? R.color.qs_controls_bg_color_dark : R.color.qs_controls_bg_color_light);
         mTintColor = mContext.getResources().getColor(isNightMode() ? R.color.qs_controls_bg_color_light : R.color.qs_controls_bg_color_dark);
         mContainerColor = mContext.getResources().getColor(isNightMode() ? R.color.qs_controls_container_bg_color_dark : R.color.qs_controls_container_bg_color_light);
@@ -615,6 +636,10 @@ public class QsControlsView extends FrameLayout {
     private boolean isNightMode() {
         return (mContext.getResources().getConfiguration().uiMode 
             & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void performWidgetHaptic() {
+        QsTileHaptics.INSTANCE.performClick(this, mVibrator);
     }
     
     private void updateTiles() {

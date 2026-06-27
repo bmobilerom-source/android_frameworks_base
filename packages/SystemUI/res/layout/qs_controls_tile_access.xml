@@ -31,12 +31,15 @@
                 android:layout_height="@dimen/qs_controls_circle_size"
                 android:background="@drawable/qs_controls_tile_background"
                 android:padding="@dimen/qs_controls_tile_icon_padding"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_settings"
                 android:tint="?android:attr/textColorPrimary"
                 android:layout_marginTop="@dimen/qs_controls_tile_top_margin"
                 android:layout_marginStart="@dimen/qs_controls_tile_icon_margin_start"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/running_services_button"
+                app:layout_constraintHorizontal_chainStyle="spread"
                 android:focusable="true"
                 android:clickable="true"/>
 
@@ -46,6 +49,7 @@
                 android:layout_height="@dimen/qs_controls_circle_size"
                 android:background="@drawable/qs_controls_tile_background"
                 android:padding="@dimen/qs_controls_tile_icon_padding"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_memory"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/accessibility_quick_settings_edit"
@@ -53,6 +57,7 @@
                 android:layout_marginEnd="@dimen/qs_controls_tile_icon_margin_end"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toEndOf="@id/settings_button"
                 android:focusable="true"
                 android:clickable="true"/>
 
@@ -62,11 +67,14 @@
                 android:layout_height="@dimen/qs_controls_circle_size"
                 android:background="@drawable/qs_controls_tile_background"
                 android:padding="@dimen/qs_controls_tile_icon_padding"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_mic_26dp"
                 android:tint="?android:attr/textColorPrimary"
                 android:layout_marginStart="@dimen/qs_controls_tile_icon_margin_start"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/settings_button"
+                app:layout_constraintEnd_toStartOf="@id/interface_button"
+                app:layout_constraintHorizontal_chainStyle="spread"
                 android:layout_marginTop="@dimen/qs_controls_tile_top_margin"
                 android:focusable="true"
                 android:clickable="true"/>
@@ -77,11 +85,13 @@
                 android:layout_height="@dimen/qs_controls_circle_size"
                 android:background="@drawable/qs_controls_tile_background"
                 android:padding="@dimen/qs_controls_tile_icon_padding"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_personalizations"
                 android:tint="?android:attr/textColorPrimary"
                 android:layout_marginEnd="@dimen/qs_controls_tile_icon_margin_end"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/running_services_button"
+                app:layout_constraintStart_toEndOf="@id/qs_voice_assist"
                 android:layout_marginTop="@dimen/qs_controls_tile_top_margin"
                 android:focusable="true"
                 android:clickable="true"/>
@@ -91,7 +101,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:layout_marginBottom="6dp"
                 app:layout_constraintTop_toBottomOf="@id/interface_button"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
         </androidx.constraintlayout.widget.ConstraintLayout>

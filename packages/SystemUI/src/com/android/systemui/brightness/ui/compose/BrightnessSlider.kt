@@ -64,6 +64,7 @@ import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.panels.ui.compose.rememberQsSliderHaptics
 import com.android.systemui.qs.ui.compose.borderOnFocus
 import com.android.systemui.res.R
 import com.android.systemui.utils.PolicyRestriction
@@ -84,6 +85,8 @@ private fun BrightnessSlider(
     hapticsViewModelFactory: SliderHapticsViewModel.Factory,
 ) {
     var value by remember(gammaValue) { mutableIntStateOf(gammaValue) }
+    var isDragging by remember { mutableStateOf(false) }
+    val fallbackHaptics = rememberQsSliderHaptics()
     val animatedValue by
         animateFloatAsState(targetValue = value.toFloat(), label = "BrightnessSliderAnimatedValue")
     val floatValueRange = valueRange.first.toFloat()..valueRange.last.toFloat()
@@ -120,7 +123,15 @@ private fun BrightnessSlider(
         onValueChange = {
             if (!isRestricted) {
                 if (!overriddenByAppState) {
-                    hapticsViewModel?.onValueChange(it)
+                    if (hapticsViewModel != null) {
+                        hapticsViewModel.onValueChange(it)
+                    } else {
+                        if (!isDragging) {
+                            isDragging = true
+                            fallbackHaptics.onDragStart()
+                        }
+                        fallbackHaptics.maybeTickOnDrag()
+                    }
                     value = it.toInt()
                     onDrag(value)
                 }
@@ -129,7 +140,12 @@ private fun BrightnessSlider(
         onValueChangeFinished = {
             if (!isRestricted) {
                 if (!overriddenByAppState) {
-                    hapticsViewModel?.onValueChangeEnded()
+                    if (hapticsViewModel != null) {
+                        hapticsViewModel.onValueChangeEnded()
+                    } else if (isDragging) {
+                        isDragging = false
+                        fallbackHaptics.onDragEnd()
+                    }
                     onStop(value)
                 }
             }

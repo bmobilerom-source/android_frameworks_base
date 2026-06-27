@@ -26,6 +26,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.os.Handler
 import android.os.UserHandle
+import android.os.Vibrator
 import android.provider.Settings
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -86,6 +87,8 @@ open class VerticalSlider(context: Context, attrs: AttributeSet? = null) : CardV
 
     private var lastVibrateTime: Long = 0
     private val SLIDER_HAPTICS_TIMEOUT: Long = 100
+    private val vibrator: Vibrator? =
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     private val isNightMode: Boolean
         get() = true // on default qs we always use dark mode
@@ -96,6 +99,7 @@ open class VerticalSlider(context: Context, attrs: AttributeSet? = null) : CardV
                 MotionEvent.ACTION_DOWN -> {
                     isLongPressDetected = false
                     actionPerformed = false
+                    QsTileHaptics.performPress(this, vibrator)
                     startLongPressDetection(event)
                     lastX = event.x
                     lastY = event.y
@@ -118,12 +122,14 @@ open class VerticalSlider(context: Context, attrs: AttributeSet? = null) : CardV
                             cancelLongPressDetection()
                             val progressDelta = ((lastY - event.y) * 100 / measuredHeight.toFloat()).toInt()
                             progress = (lastProgress + progressDelta).coerceIn(0, 100)
+                            updateProgressRect()
                             notifyListenersUserSwipe()
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    QsTileHaptics.performRelease(vibrator)
                     notifyListenersUserInteractionEnd()
                     cancelLongPressDetection()
                     true

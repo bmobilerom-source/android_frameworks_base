@@ -60,7 +60,9 @@ import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import com.android.systemui.statusbar.policy.Clock
 import com.android.systemui.statusbar.policy.FakeConfigurationController
-import com.android.systemui.statusbar.policy.NextAlarmController
+import com.android.systemui.statusbar.StatusBarState
+import com.android.systemui.statusbar.SysuiStatusBarStateController
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.statusbar.policy.VariableDateView
 import com.android.systemui.statusbar.policy.VariableDateViewController
 import com.android.systemui.testKosmos
@@ -131,6 +133,8 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
     @Mock private lateinit var nextAlarmController: NextAlarmController
     @Mock private lateinit var activityStarter: ActivityStarter
     @Mock private lateinit var mStatusOverlayHoverListenerFactory: StatusOverlayHoverListenerFactory
+    @Mock private lateinit var keyguardStateController: KeyguardStateController
+    @Mock private lateinit var statusBarStateController: SysuiStatusBarStateController
 
     @JvmField @Rule val mockitoRule = MockitoJUnit.rule()
     var viewVisibility = View.GONE
@@ -184,6 +188,8 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
         whenever(variableDateViewControllerFactory.create(any()))
             .thenReturn(variableDateViewController)
         whenever(iconManagerFactory.create(any(), any())).thenReturn(iconManager)
+        whenever(keyguardStateController.isShowing).thenReturn(false)
+        whenever(statusBarStateController.state).thenReturn(StatusBarState.SHADE)
 
         setUpDefaultInsets()
         setUpMotionLayout(view)
@@ -207,6 +213,8 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
                 nextAlarmController,
                 activityStarter,
                 mStatusOverlayHoverListenerFactory,
+                keyguardStateController,
+                statusBarStateController,
             )
         whenever(view.isAttachedToWindow).thenReturn(true)
         shadeHeaderController.init()

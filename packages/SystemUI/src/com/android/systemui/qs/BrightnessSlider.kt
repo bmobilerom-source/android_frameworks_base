@@ -92,9 +92,8 @@ class BrightnessSlider(context: Context, attrs: AttributeSet? = null) :
 
     override fun onUserSwipe() {
         setBrightnessFromUser()
-        // Brightness haptics disabled - custom setting not available
-        val brightnessHapticsIntensity = 0
-        performSliderHaptics(brightnessHapticsIntensity)
+        // Match Compose slider tick intensity (was hard-coded 0 / disabled).
+        performSliderHaptics(2)
     }
 
     override fun onUserInteractionEnd() {}

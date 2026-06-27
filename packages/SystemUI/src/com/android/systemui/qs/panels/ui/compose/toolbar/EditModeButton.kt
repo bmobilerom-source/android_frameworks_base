@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -38,10 +39,11 @@ import com.android.systemui.res.R
 fun EditModeButton(
     viewModelFactory: EditModeButtonViewModel.Factory,
     modifier: Modifier = Modifier,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
 ) {
     val viewModel = rememberViewModel(traceName = "EditModeButton") { viewModelFactory.create() }
     CompositionLocalProvider(
-        value = LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        value = LocalContentColor provides iconTint
     ) {
         IconButton(
             onClick = viewModel::onButtonClick,

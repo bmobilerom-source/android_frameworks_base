@@ -17,6 +17,8 @@
 package com.android.systemui.qs.panels.data.repository
 
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.qs.tiles.RingerModeTile
+import com.android.systemui.qs.tiles.SafeAlertModeTile
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import javax.inject.Inject
 
@@ -33,5 +35,7 @@ class DefaultLargeTilesRepositoryImpl @Inject constructor() : DefaultLargeTilesR
             TileSpec.create("bt"),
             TileSpec.create("dnd"),
             TileSpec.create("cast"),
+            TileSpec.create(SafeAlertModeTile.TILE_SPEC),
+            TileSpec.create(RingerModeTile.TILE_SPEC),
         )
 }

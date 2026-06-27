@@ -68,6 +68,7 @@ import com.android.systemui.plugins.qs.QSIconView
 import com.android.systemui.plugins.qs.QSTile
 import com.android.systemui.plugins.qs.QSTile.AdapterState
 import com.android.systemui.plugins.qs.QSTileView
+import com.android.systemui.qs.QsTileHaptics
 import com.android.systemui.qs.logging.QSLogger
 import com.android.systemui.qs.tileimpl.QSIconViewImpl.QS_ANIM_LENGTH
 import com.android.systemui.res.R
@@ -696,21 +697,19 @@ constructor(
             }
         }
         
-        // Enhanced haptic feedback for better tactile response
-        if (event?.actionMasked == MotionEvent.ACTION_DOWN &&
-            android.os.SystemProperties.getBoolean("sysui.qs.haptic", true)
-        ) {
-            // Use stronger haptic feedback for better button feel
-            val flags = android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or
-                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-            
-            // Try multiple haptic types for better feedback
-            val performed = performHapticFeedback(
-                android.view.HapticFeedbackConstants.CONTEXT_CLICK,
-                flags,
-            )
-            if (!performed) {
-                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        // Haptic feedback when advanced press physics is disabled (minimal style).
+        if (event?.actionMasked == MotionEvent.ACTION_DOWN) {
+            val physicsEnabled =
+                android.os.SystemProperties.getBoolean("sysui.qs.advanced_physics", true) &&
+                    com.android.systemui.custom.SystemAnimationEffects.isQsTilePhysicsEnabled(
+                        context
+                    )
+            if (!physicsEnabled) {
+                QsTileHaptics.performPress(
+                    this,
+                    context.getSystemService(android.content.Context.VIBRATOR_SERVICE)
+                        as? android.os.Vibrator,
+                )
             }
         }
         
@@ -946,19 +945,28 @@ constructor(
         if (state == Tile.STATE_UNAVAILABLE || disabledByPolicy) return colorUnavailable
         if (state == Tile.STATE_INACTIVE) return colorInactive
         if (state == Tile.STATE_ACTIVE) {
-            // Use theme-aware colors that respect user's theme customization
-            val pastelOrange = Color.parseColor("#c99a20")
+            val isNight =
+                (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+            val warningTile =
+                context.getColor(
+                    if (isNight) {
+                        com.android.systemui.res.R.color.qs_controls_warning_tile_color_dark
+                    } else {
+                        com.android.systemui.res.R.color.qs_controls_warning_tile_color_light
+                    }
+                )
             val pastelRed = Color.parseColor("#e6294f")
             val pastelBlue = Color.parseColor("#0e67ab")
 
             when (spec) {
-                // Flashlight - keep orange for consistency
-                "flashlight" -> return pastelOrange
+                // Torch — Monet tertiary warning fill (matches legacy widget card).
+                "flashlight" -> return warningTile
 
-                // Privacy tiles - pastel red when enabled (respects privacy theme)
+                // Privacy tiles — pastel red when enabled.
                 "mictoggle", "cameratoggle", "location" -> return pastelRed
 
-                // Connectivity tiles - pastel blue when enabled (respects connectivity theme)
+                // Connectivity tiles — pastel blue when enabled.
                 "sync", "cell", "internet", "wifi", "mobile_data", "hotspot" -> return pastelBlue
                 
                 // Default tiles use theme's colorAccent to respect user customization
@@ -1203,8 +1211,8 @@ constructor(
 }
 
 fun constrainSquishiness(squish: Float): Float {
-    // ENHANCED: More aggressive squishiness range for better tactile feedback
-    return 0.05f + squish * 0.95f  // Allow more squishiness range (5% to 100%)
+    // Wider squish range so tiles compress more when the shade is partially collapsed.
+    return 0.02f + squish * 0.98f
 }
 
 private fun colorValuesHolder(name: String, vararg values: Int): PropertyValuesHolder {

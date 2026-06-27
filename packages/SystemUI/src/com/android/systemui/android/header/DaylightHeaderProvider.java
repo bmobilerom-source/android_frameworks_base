@@ -402,6 +402,17 @@ public class DaylightHeaderProvider implements
         return first;
     }
 
+    private Drawable loadHeaderDrawable(String imageName) {
+        if (mRes == null || imageName == null) {
+            return null;
+        }
+        int resId = mRes.getIdentifier(imageName, "drawable", mPackageName);
+        if (resId == 0) {
+            return null;
+        }
+        return mRes.getDrawable(resId, null);
+    }
+
     @Override
     public Drawable getCurrent(final Calendar now) {
         if (!mPackageName.endsWith(".res") && !Utils.isPackageInstalled(mContext, mPackageName)) {
@@ -423,7 +434,7 @@ public class DaylightHeaderProvider implements
                     mHeaderIndex = 0;
                 }
                 if (DEBUG) Log.i(TAG, "Current header " + header.mImage);
-                return mRes.getDrawable(mRes.getIdentifier(header.mImage, "drawable", mPackageName), null);
+                return loadHeaderDrawable(header.mImage);
             }
             // first check day headers
             if (DEBUG) Log.i(TAG, "Check day headers");
@@ -434,18 +445,18 @@ public class DaylightHeaderProvider implements
                 // no day header with hour so just use one
                 if (first == null || last == null) {
                     if (DEBUG) Log.i(TAG, "Current day header " + todayHeaders.get(0).mImage);
-                    return mRes.getDrawable(mRes.getIdentifier(todayHeaders.get(0).mImage, "drawable", mPackageName), null);
+                    return loadHeaderDrawable(todayHeaders.get(0).mImage);
                 }
                 DaylightHeaderInfo matching = getMatchingHeader(now, todayHeaders);
                 if (DEBUG) Log.i(TAG, "Current day header " + matching.mImage);
-                return mRes.getDrawable(mRes.getIdentifier(matching.mImage, "drawable", mPackageName), null);
+                return loadHeaderDrawable(matching.mImage);
             }
             if (DEBUG) Log.i(TAG, "Check hour headers");
             List<DaylightHeaderInfo> hourHeaders = getHourHeaders();
             if (hourHeaders.size() != 0) {
                 DaylightHeaderInfo matching = getMatchingHeader(now, hourHeaders);
                 if (DEBUG) Log.i(TAG, "Current hour header " + matching.mImage);
-                return mRes.getDrawable(mRes.getIdentifier(matching.mImage, "drawable", mPackageName), null);
+                return loadHeaderDrawable(matching.mImage);
             }
         } catch(Resources.NotFoundException e) {
             Log.w(TAG, "No drawable found for " + now +" in " + mPackageName);

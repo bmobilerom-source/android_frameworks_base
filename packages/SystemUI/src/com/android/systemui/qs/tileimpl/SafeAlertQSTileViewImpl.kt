@@ -30,6 +30,7 @@ import android.widget.LinearLayout
 import com.android.settingslib.Utils
 import com.android.systemui.plugins.qs.QSTile
 import com.android.systemui.plugins.qs.QSTileView
+import com.android.systemui.qs.QsTileHaptics
 import com.android.systemui.qs.tiles.SafeAlertModeTile
 import com.android.systemui.res.R
 import kotlin.math.abs
@@ -76,6 +77,7 @@ class SafeAlertQSTileViewImpl @JvmOverloads constructor(
                     downX = event.x
                     downY = event.y
                     isMoving = false
+                    QsTileHaptics.performPress(this@SafeAlertQSTileViewImpl, vibrator)
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {

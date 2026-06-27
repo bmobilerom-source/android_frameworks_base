@@ -99,6 +99,7 @@ constructor(
     private var topMargin = 0
 
     private var qsClockStyleObserver: ContentObserver? = null
+    private var qsHeaderHeightObserver: ContentObserver? = null
 
     private val statusBarInsetsChangedListener =
         object : StatusBarContentInsetsChangedListener {
@@ -163,10 +164,27 @@ constructor(
                 updateResources()
             }
         }
+        qsHeaderHeightObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateResources()
+            }
+        }
         mView.context.contentResolver.registerContentObserver(
             Settings.System.getUriFor("qs_header_clock_style"),
             false,
             qsClockStyleObserver,
+            UserHandle.USER_CURRENT,
+        )
+        mView.context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT),
+            false,
+            qsHeaderHeightObserver,
+            UserHandle.USER_CURRENT,
+        )
+        mView.context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.STATUS_BAR_CUSTOM_HEADER),
+            false,
+            qsHeaderHeightObserver,
             UserHandle.USER_CURRENT,
         )
         overviewProxyService.addCallback(taskbarVisibilityListener)
@@ -186,8 +204,12 @@ constructor(
         qsClockStyleObserver?.let {
             mView.context.contentResolver.unregisterContentObserver(it)
         }
+        qsHeaderHeightObserver?.let {
+            mView.context.contentResolver.unregisterContentObserver(it)
+        }
         attachedQs = null
         qsClockStyleObserver = null
+        qsHeaderHeightObserver = null
         statusBarContentInsetsProviderStore.defaultDisplay.removeCallback(
             statusBarInsetsChangedListener
         )
@@ -217,10 +239,7 @@ constructor(
                 resources.getDimensionPixelSize(R.dimen.notification_panel_margin_top)
             }
         updateConstraints()
-
-        if (TileUtils.isCustomQsHeaderClockEnabled(mView.context)) {
-            notifyCustomQsLayoutChanged()
-        }
+        notifyQsHeaderLayoutChanged()
 
         val scrimMarginChanged =
             ::scrimShadeBottomMargin.setAndReportChange(
@@ -245,7 +264,9 @@ constructor(
     }
 
     private fun calculateShadeHeaderHeight(): Int {
-        if (TileUtils.isCustomQsHeaderClockEnabled(mView.context)) {
+        if (TileUtils.isCustomQsHeaderClockEnabled(mView.context) ||
+            TileUtils.isCustomHeaderImageEnabled(mView.context)
+        ) {
             return TileUtils.getCustomQsShadeHeaderHeight(mView.context)
         }
 
@@ -262,7 +283,7 @@ constructor(
     }
 
     /** Keep QS header, widgets row, and tile grid in sync after notch/style/header height changes. */
-    private fun notifyCustomQsLayoutChanged() {
+    private fun notifyQsHeaderLayoutChanged() {
         shadeHeaderController.onCustomHeaderLayoutChanged()
         (attachedQs?.getHeader() as? QuickStatusBarHeader)?.updateResources()
         attachedQs?.view?.findViewById<QSPanel>(R.id.quick_settings_panel)?.updateResources()

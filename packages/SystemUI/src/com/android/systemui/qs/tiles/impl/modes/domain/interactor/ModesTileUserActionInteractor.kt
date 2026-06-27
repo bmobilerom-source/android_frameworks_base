@@ -21,7 +21,6 @@ import android.provider.Settings
 import android.util.Log
 import com.android.systemui.animation.Expandable
 import com.android.systemui.dagger.SysUISingleton
-import com.android.systemui.qs.flags.QSComposeFragment
 import com.android.systemui.qs.tiles.base.actions.QSTileIntentUserInputHandler
 import com.android.systemui.qs.tiles.base.interactor.QSTileInput
 import com.android.systemui.qs.tiles.base.interactor.QSTileUserActionInteractor
@@ -64,14 +63,12 @@ constructor(
     }
 
     fun handleToggleClick(modesTileModel: ModesTileModel) {
-        if (QSComposeFragment.isUnexpectedlyInLegacyMode()) {
-            return
-        }
+        toggleModesShortcut(modesTileModel)
+    }
 
+    private fun toggleModesShortcut(modesTileModel: ModesTileModel) {
         // If no modes are on, turn on DND since it's the highest-priority mode. Otherwise, turn
         // them all off.
-        // We want this toggle to work as a shortcut to DND in most cases, but it should still
-        // correctly toggle the tile state to "off" as the user would expect when more modes are on.
         if (modesTileModel.activeModes.isEmpty()) {
             val dnd = zenModeInteractor.dndMode.value
             if (dnd == null) {

@@ -80,24 +80,24 @@ public final class SystemAnimationEffects {
     public static float getQsTilePressScale(Context context) {
         switch (getQsTileAnimationStyle(context)) {
             case QS_TILE_BOUNCE:
-                return 0.70f;
+                return 0.62f;
             case QS_TILE_MINIMAL:
                 return 1.0f;
             case QS_TILE_STOCK:
             default:
-                return 0.86f;
+                return 0.76f;
         }
     }
 
     public static float getQsTileBounceScale(Context context) {
         switch (getQsTileAnimationStyle(context)) {
             case QS_TILE_BOUNCE:
-                return 1.18f;
+                return 1.14f;
             case QS_TILE_MINIMAL:
                 return 1.0f;
             case QS_TILE_STOCK:
             default:
-                return 1.06f;
+                return 1.10f;
         }
     }
 }

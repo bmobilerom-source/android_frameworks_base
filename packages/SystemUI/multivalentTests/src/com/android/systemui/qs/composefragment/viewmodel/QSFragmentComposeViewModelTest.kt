@@ -101,12 +101,17 @@ class QSFragmentComposeViewModelTest : AbstractQSFragmentComposeViewModelTest() 
         }
 
     @Test
-    fun qqsHeaderHeight_noLargeScreenHeader_providedByHelper() =
+    fun qqsHeaderHeight_noLargeScreenHeader_stockClock_usesScrollPadding() =
         with(kosmos) {
             testScope.testWithinLifecycle {
                 testableContext.orCreateTestableResources.addOverride(
                     R.bool.config_use_large_screen_shade_header,
                     false,
+                )
+                android.provider.Settings.System.putInt(
+                    testableContext.context.contentResolver,
+                    "qs_header_clock_style",
+                    0,
                 )
                 fakeConfigurationRepository.onConfigurationChange()
 

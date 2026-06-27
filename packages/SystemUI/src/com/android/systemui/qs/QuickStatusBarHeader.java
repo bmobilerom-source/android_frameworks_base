@@ -107,6 +107,8 @@ public class QuickStatusBarHeader extends FrameLayout
             resolver.registerContentObserver(Settings.System.getUriFor(
                     Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT), false,
                     this, UserHandle.USER_ALL);
+            resolver.registerContentObserver(Settings.System.getUriFor("qs_ios_style"), false,
+                    this, UserHandle.USER_ALL);
             }
 
         @Override
@@ -238,10 +240,14 @@ public class QuickStatusBarHeader extends FrameLayout
 
         Configuration config = mContext.getResources().getConfiguration();
         if (config.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-            final boolean hasDrawable = mQsHeaderImageView != null && mQsHeaderImageView.getDrawable() != null;
-            // Always show header layout if enabled or has drawable, or if we have a default header
-            boolean shouldShow = mHeaderImageEnabled || hasDrawable || (mCurrentBackground != null);
-            mQsHeaderLayout.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+            // Prefer Compose full-panel background; keep legacy band hidden when host exists.
+            if (com.android.systemui.qs.panels.ui.compose.QsPanelBackgroundImageHost.get() != null) {
+                mQsHeaderLayout.setVisibility(View.GONE);
+            } else {
+                final boolean hasDrawable = mQsHeaderImageView != null && mQsHeaderImageView.getDrawable() != null;
+                boolean shouldShow = mHeaderImageEnabled || hasDrawable || (mCurrentBackground != null);
+                mQsHeaderLayout.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+            }
         } else {
             mQsHeaderLayout.setVisibility(View.GONE);
         }
@@ -252,14 +258,6 @@ public class QuickStatusBarHeader extends FrameLayout
         boolean wasExpanded = mExpanded;
         mExpanded = expanded;
         quickQSPanelController.setExpanded(expanded);
-        Log.d("QSHeader", "QS expansion state changed: " + wasExpanded + " -> " + expanded);
-        // #region agent log
-        try {
-            java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-            fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:237\",\"message\":\"QS expansion state changed\",\"data\":{\"from\":" + wasExpanded + ",\"to\":" + expanded + ",\"qsHeaderImageViewSize\":\"" + (mQsHeaderImageView != null ? mQsHeaderImageView.getWidth() + "x" + mQsHeaderImageView.getHeight() : "null") + "\"},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"L\"}\n");
-            fw.close();
-        } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-        // #endregion
     }
 
     public void setExpansion(boolean forceExpanded, float expansionFraction, float panelTranslationY) {
@@ -283,20 +281,7 @@ public class QuickStatusBarHeader extends FrameLayout
         // Keep header container (with tiles) at full opacity
         super.setAlpha(1f);
         
-        // When fully expanded, make header layout fill the entire QS panel height
-        if (mQsHeaderLayout != null && mHeaderImageEnabled) {
-            ViewGroup.LayoutParams layoutParams = mQsHeaderLayout.getLayoutParams();
-            if (layoutParams != null) {
-                if (forceExpanded || expansionFraction >= 0.95f) {
-                    // Fully expanded - fill entire panel
-                    layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                } else {
-                    // Collapsed or partially expanded - use wrap_content for small header strip
-                    layoutParams.height = mHeaderImageHeight > 0 ? mHeaderImageHeight : ViewGroup.LayoutParams.WRAP_CONTENT;
-                }
-                mQsHeaderLayout.setLayoutParams(layoutParams);
-            }
-        }
+        // Background image fills the QS panel; height slider must not resize this layout.
 	}
 
     public void disable(int state1, int state2, boolean animate) {
@@ -332,30 +317,12 @@ public class QuickStatusBarHeader extends FrameLayout
 
     @Override
     public void updateHeader(final Drawable headerImage, final boolean force) {
-        Log.d("QSHeader", "updateHeader called - drawable: " + headerImage + ", force: " + force);
         if (headerImage != null) {
-            Log.d("QSHeader", "Header drawable type: " + headerImage.getClass().getSimpleName());
             Log.d("QSHeader", "Header drawable bounds: " + headerImage.getBounds());
             if (headerImage instanceof android.graphics.drawable.ColorDrawable) {
                 int color = ((android.graphics.drawable.ColorDrawable) headerImage).getColor();
-                Log.d("QSHeader", "ColorDrawable color: #" + Integer.toHexString(color));
             }
-            // #region agent log
-            try {
-                java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-                fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:312\",\"message\":\"updateHeader called\",\"data\":{\"drawableType\":\"" + headerImage.getClass().getSimpleName() + "\",\"bounds\":\"" + headerImage.getBounds() + "\",\"force\":" + force + ",\"mExpanded\":" + mExpanded + "},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n");
-                fw.close();
-            } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-            // #endregion
         } else {
-            Log.w("QSHeader", "updateHeader called with null drawable!");
-            // #region agent log
-            try {
-                java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-                fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:312\",\"message\":\"updateHeader called with null drawable\",\"data\":{\"force\":" + force + ",\"mExpanded\":" + mExpanded + "},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n");
-                fw.close();
-            } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-            // #endregion
         }
         post(new Runnable() {
             public void run() {
@@ -465,29 +432,22 @@ public class QuickStatusBarHeader extends FrameLayout
                     try {
                         mCurrentBackground = getContext().getDrawable(resId);
                         if (mCurrentBackground != null) {
-                            Log.d("QSHeader", "Loaded default header drawable from resId: " + resId + " - " + mCurrentBackground);
                             break;
                         }
                     } catch (Exception e) {
-                        Log.d("QSHeader", "Failed to load drawable resId: " + resId + " - " + e.getMessage());
                     }
                 }
 
                 if (mCurrentBackground == null) {
-                    Log.w("QSHeader", "No default header drawables available");
                 }
                 if (mCurrentBackground != null) {
-                    Log.d("QSHeader", "Setting fallback drawable: " + mCurrentBackground +
-                          " to view: " + mQsHeaderImageView);
                     mQsHeaderImageView.setImageDrawable(mCurrentBackground);
                     mQsHeaderImageView.setVisibility(View.VISIBLE);
 
                     // Debug drawable properties
-                    Log.d("QSHeader", "Fallback drawable type: " + mCurrentBackground.getClass().getSimpleName());
                     Log.d("QSHeader", "Fallback drawable bounds: " + mCurrentBackground.getBounds());
                     if (mCurrentBackground instanceof android.graphics.drawable.ColorDrawable) {
                         int color = ((android.graphics.drawable.ColorDrawable) mCurrentBackground).getColor();
-                        Log.d("QSHeader", "Fallback ColorDrawable color: #" + Integer.toHexString(color));
                     }
                 } else {
                     mQsHeaderImageView.setVisibility(View.GONE);
@@ -509,10 +469,23 @@ public class QuickStatusBarHeader extends FrameLayout
     }
 
     private void doUpdateStatusBarCustomHeader(final Drawable next, final boolean force) {
+        // Compose full-panel host owns the header image. Never box it into the
+        // legacy FadingEdgeLayout band when that host is registered.
+        if (com.android.systemui.qs.panels.ui.compose.QsPanelBackgroundImageHost.get() != null) {
+            mCurrentBackground = next;
+            if (mQsHeaderImageView != null) {
+                mQsHeaderImageView.setImageDrawable(null);
+                mQsHeaderImageView.setVisibility(View.GONE);
+            }
+            if (mQsHeaderLayout != null) {
+                mQsHeaderLayout.setVisibility(View.GONE);
+            }
+            mHeaderImageEnabled = next != null;
+            return;
+        }
         if (next != null) {
             mCurrentBackground = next;
-            // Show header image in the small header strip
-            // Also apply to full QS background via ShadeHeaderController for full coverage
+            // Fallback only when Compose host is absent: show header strip.
             mQsHeaderImageView.setImageDrawable(next);
             mQsHeaderImageView.setVisibility(View.VISIBLE);
             mHeaderImageEnabled = true;
@@ -539,7 +512,17 @@ public class QuickStatusBarHeader extends FrameLayout
     }
 
     private void setNotificationPanelHeaderBackground(final Drawable dw, final boolean force) {
-        if (mQsHeaderImageView.getDrawable() != null && !force) {
+        // crDroid: animated GIF/WebP — set directly and start (no TransitionDrawable).
+        if (dw instanceof android.graphics.drawable.Animatable) {
+            mQsHeaderImageView.setImageDrawable(dw);
+            com.android.systemui.android.header.QsHeaderAnimatable.setRunning(dw, true);
+            applyHeaderBackgroundShadow();
+            return;
+        }
+        if (mQsHeaderImageView.getDrawable() != null
+                && !force
+                && !(mQsHeaderImageView.getDrawable()
+                        instanceof android.graphics.drawable.Animatable)) {
             Drawable[] arrayDrawable = new Drawable[2];
             arrayDrawable[0] = mQsHeaderImageView.getDrawable();
             arrayDrawable[1] = dw;
@@ -574,21 +557,21 @@ public class QuickStatusBarHeader extends FrameLayout
 
         // Ensure header height stays within a sane range to avoid layout issues
         if (headerHeight < 80) headerHeight = 80;
-        if (headerHeight > 260) headerHeight = 260;
+        if (headerHeight > 700) headerHeight = 700;
 
-        // Fade size as a fraction of header height (default ~55.5%)
-        int bottomFadeSize = (int) Math.round(headerHeight * 0.60f);
+        // Bottom fade: ~40% of band, capped so tall headers keep art visible
+        int bottomFadeSize = Math.min((int) Math.round(headerHeight * 0.4f), 180);
 
-        // Set the image header size
-        mHeaderImageHeight = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 
+        mHeaderImageHeight = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
             headerHeight, getContext().getResources().getDisplayMetrics());
-        ViewGroup.MarginLayoutParams qsHeaderParams = 
-            (ViewGroup.MarginLayoutParams) mQsHeaderLayout.getLayoutParams();
+
+        ViewGroup.MarginLayoutParams qsHeaderParams =
+                (ViewGroup.MarginLayoutParams) mQsHeaderLayout.getLayoutParams();
         qsHeaderParams.height = mHeaderImageHeight;
         mQsHeaderLayout.setLayoutParams(qsHeaderParams);
 
-        // Set the image fade size (it has to be a 55,5% related to the main size)
-        mQsHeaderLayout.setFadeSizes(0,0,(int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 
-            bottomFadeSize, getContext().getResources().getDisplayMetrics()), 0);
+        mQsHeaderLayout.setFadeSizes(0, 0, (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, bottomFadeSize,
+                getContext().getResources().getDisplayMetrics()), 0);
     }
 }

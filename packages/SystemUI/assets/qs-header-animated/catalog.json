@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "attribution": "Animated pack curated from Sampath2417k/QS-Background-Heder-images (MIT)",
+  "default_id": "05_neon_background",
+  "items": [
+    {
+      "id": "02_eyes",
+      "title": "Eyes",
+      "path": "gifs/02_eyes.gif",
+      "size_bytes": 472842
+    },
+    {
+      "id": "05_neon_background",
+      "title": "Neon Background",
+      "path": "gifs/05_neon_background.gif",
+      "size_bytes": 756591
+    },
+    {
+      "id": "06_color_abstract",
+      "title": "Color Abstract",
+      "path": "gifs/06_color_abstract.gif",
+      "size_bytes": 1022681
+    },
+    {
+      "id": "07_geometric_loop",
+      "title": "Geometric Loop",
+      "path": "gifs/07_geometric_loop.gif",
+      "size_bytes": 978865
+    },
+    {
+      "id": "09_blue_abstract",
+      "title": "Blue Abstract",
+      "path": "gifs/09_blue_abstract.gif",
+      "size_bytes": 364901
+    },
+    {
+      "id": "13_pattern",
+      "title": "Pattern",
+      "path": "gifs/13_pattern.gif",
+      "size_bytes": 125906
+    },
+    {
+      "id": "17_blue_design",
+      "title": "Blue Design",
+      "path": "gifs/17_blue_design.gif",
+      "size_bytes": 1439979
+    },
+    {
+      "id": "32_space_aurora",
+      "title": "Space Aurora",
+      "path": "gifs/32_space_aurora.gif",
+      "size_bytes": 4341148
+    }
+  ]
+}

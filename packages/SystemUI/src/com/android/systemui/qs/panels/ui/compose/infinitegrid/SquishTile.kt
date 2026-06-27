@@ -16,9 +16,21 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.approachLayout
 import kotlin.math.roundToInt
+
+fun constrainQsSquishiness(squish: Float): Float = (0.02f + squish * 0.98f).coerceIn(0f, 1f)
+
+@Composable
+fun rememberQsSquishinessFraction(fractionProvider: () -> Float): () -> Float {
+    val fractionProviderState by rememberUpdatedState(fractionProvider)
+    return remember { { constrainQsSquishiness(fractionProviderState()) } }
+}
 
 /**
  * Modifier to squish the vertical bounds of a composable (usually a QS tile).

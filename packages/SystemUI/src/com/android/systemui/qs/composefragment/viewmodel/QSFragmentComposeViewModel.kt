@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.composefragment.viewmodel
 
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.Rect
 import androidx.annotation.FloatRange
@@ -56,7 +57,9 @@ import com.android.systemui.qs.QSEvent
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeLog
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeModule
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsViewModel
+import com.android.systemui.qs.TileUtils
 import com.android.systemui.qs.panels.domain.interactor.TileSquishinessInteractor
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.constrainQsSquishiness
 import com.android.systemui.qs.panels.ui.viewmodel.InFirstPageViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.MediaInRowInLandscapeViewModel
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
@@ -89,6 +92,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,6 +100,7 @@ class QSFragmentComposeViewModel
 @AssistedInject
 constructor(
     containerViewModelFactory: QuickSettingsContainerViewModel.Factory,
+    @ShadeDisplayAware private val context: Context,
     @Main private val resources: Resources,
     footerActionsViewModelFactory: FooterActionsViewModel.Factory,
     private val footerActionsController: FooterActionsController,
@@ -137,6 +142,12 @@ constructor(
     val isQsVisibleAndAnyShadeExpanded: Boolean
         get() = anyShadeExpanded && isQsVisible
 
+    /** Custom QS header image when the shade / QS is expanded (including lockscreen QS). */
+    val shouldShowCustomHeaderBackground: Boolean
+        get() =
+            isQsVisibleAndAnyShadeExpanded &&
+                TileUtils.isCustomHeaderImageEnabled(context)
+
     // This can only be negative if undefined (in which case it will be -1f), else it will be
     // in [0, 1]. In some cases, it could be set back to -1f internally to indicate that it's
     // different to every value in [0, 1].
@@ -154,20 +165,92 @@ constructor(
 
     var panelExpansionFraction by mutableStateOf(0f)
 
-    var squishinessFraction by mutableStateOf(1f)
+    private var squishinessFractionState = mutableStateOf(1f)
+    var squishinessFraction: Float
+        get() = squishinessFractionState.value
+        set(value) {
+            if (squishinessFractionState.value == value) {
+                return
+            }
+            squishinessFractionState.value = value
+            squishinessInteractor.setSquishinessValue(value.constrainSquishiness())
+        }
+
+    private val qsHeaderLayoutChangeEvents: Flow<Unit> =
+        callbackFlow {
+                val observer =
+                    object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(Unit)
+                        }
+                    }
+                val resolver = context.contentResolver
+                resolver.registerContentObserver(
+                    android.provider.Settings.System.getUriFor("qs_header_clock_style"),
+                    false,
+                    observer,
+                    android.os.UserHandle.USER_ALL,
+                )
+                resolver.registerContentObserver(
+                    android.provider.Settings.System.getUriFor(
+                        android.provider.Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT
+                    ),
+                    false,
+                    observer,
+                    android.os.UserHandle.USER_ALL,
+                )
+                resolver.registerContentObserver(
+                    android.provider.Settings.System.getUriFor(
+                        android.provider.Settings.System.STATUS_BAR_CUSTOM_HEADER
+                    ),
+                    false,
+                    observer,
+                    android.os.UserHandle.USER_ALL,
+                )
+                awaitClose { resolver.unregisterContentObserver(observer) }
+            }
+            .onStart { emit(Unit) }
+
+    private fun computeQqsHeaderHeight(): Int {
+        if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources)) {
+            return 0
+        }
+        return TileUtils.getQsScrollViewPaddingTop(context)
+    }
+
+    private fun computeQsPanelTopExtraPadding(): Int {
+        if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources)) {
+            return 0
+        }
+        return if (TileUtils.isCustomQsHeaderClockEnabled(context)) {
+            resources.getDimensionPixelSize(com.android.systemui.res.R.dimen.qs_panel_padding_top_custom)
+        } else {
+            resources.getDimensionPixelSize(com.android.systemui.res.R.dimen.qs_panel_padding_top)
+        }
+    }
 
     val qqsHeaderHeight by
         hydrator.hydratedStateOf(
             traceName = "qqsHeaderHeight",
-            initialValue = 0,
+            initialValue = computeQqsHeaderHeight(),
             source =
-                configurationInteractor.onAnyConfigurationChange.map {
-                    if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources)) {
-                        0
-                    } else {
-                        largeScreenHeaderHelper.getLargeScreenHeaderHeight()
-                    }
-                },
+                merge(
+                        configurationInteractor.onAnyConfigurationChange.map { Unit },
+                        qsHeaderLayoutChangeEvents,
+                    )
+                    .map { computeQqsHeaderHeight() },
+        )
+
+    val qsPanelTopExtraPadding by
+        hydrator.hydratedStateOf(
+            traceName = "qsPanelTopExtraPadding",
+            initialValue = computeQsPanelTopExtraPadding(),
+            source =
+                merge(
+                        configurationInteractor.onAnyConfigurationChange.map { Unit },
+                        qsHeaderLayoutChangeEvents,
+                    )
+                    .map { computeQsPanelTopExtraPadding() },
         )
 
     val qqsBottomPadding by
@@ -380,7 +463,9 @@ constructor(
         )
 
     private val isKeyguardState: Boolean
-        get() = statusBarState == StatusBarState.KEYGUARD
+        get() =
+            statusBarState == StatusBarState.KEYGUARD ||
+                statusBarState == StatusBarState.SHADE_LOCKED
 
     private var viewHeight by mutableStateOf(0)
 
@@ -583,9 +668,7 @@ constructor(
     data class QSExpansionState(@FloatRange(0.0, 1.0) val progress: Float)
 }
 
-private fun Float.constrainSquishiness(): Float {
-    return (0.1f + this * 0.9f).coerceIn(0f, 1f)
-}
+private fun Float.constrainSquishiness(): Float = constrainQsSquishiness(this)
 
 private val SHORT_PARALLAX_AMOUNT = 0.1f
 

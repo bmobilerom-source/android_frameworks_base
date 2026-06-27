@@ -25,6 +25,7 @@ import android.provider.Settings;
 import android.app.KeyguardManager;
 
 import com.android.internal.policy.SystemBarUtils;
+import com.android.systemui.qs.panels.ui.compose.IosQsStyleKt;
 import com.android.systemui.res.R;
 import com.android.systemui.flags.Flags;
 import com.android.systemui.flags.RefactorFlag;
@@ -107,8 +108,18 @@ public class TileUtils {
     }
 
    public static int getQsUiStyle(Context context) {
-       // QS_TILE_UI_STYLE setting not available - return default style (0)
-       return 0;
+       return Settings.System.getIntForUser(context.getContentResolver(),
+               "qs_ios_style", IosQsStyleKt.QS_IOS_STYLE_DEFAULT, UserHandle.USER_CURRENT);
+   }
+
+   /** True when the Material labeled QS grid (style 6) is active. */
+   public static boolean usesMaterialLabeledQsStyle(Context context) {
+        return getQsUiStyle(context) == IosQsStyleKt.QS_IOS_STYLE_MATERIAL_LABELED;
+   }
+
+   /** True when an explicit iOS-style QS mode hides the legacy risingOS header widgets row. */
+   public static boolean hidesLegacyQsControls(Context context) {
+       return getQsUiStyle(context) >= 0;
    }
 
    public static boolean isCompactQSMediaPlayerEnforced(Context context) {
@@ -134,6 +145,9 @@ public class TileUtils {
    }
 
    public static boolean canShowQsWidgets(Context context) {
+        if (hidesLegacyQsControls(context)) {
+            return false;
+        }
         return isQsWidgetsEnabled(context)
             && context.getResources().getConfiguration().orientation 
             != Configuration.ORIENTATION_LANDSCAPE;
@@ -145,9 +159,50 @@ public class TileUtils {
                 "qs_header_clock_style", 2, UserHandle.USER_CURRENT) != 0;
    }
 
+   private static final int CUSTOM_HEADER_HEIGHT_MIN_DP = 80;
+   private static final int CUSTOM_HEADER_HEIGHT_MAX_DP = 700;
+   private static final int CUSTOM_HEADER_HEIGHT_DEFAULT_DP = 156;
+   private static final float CUSTOM_HEADER_HEIGHT_VISUAL_BOOST = 1.1f;
+
+   /**
+    * User-selected QS header background band height (dp, clamped). Affects only the decorative
+    * background image — not QS scroll padding or tile layout.
+    */
+   public static int getCustomHeaderHeightSettingDp(Context context) {
+        return Math.max(
+                CUSTOM_HEADER_HEIGHT_MIN_DP,
+                Math.min(
+                        CUSTOM_HEADER_HEIGHT_MAX_DP,
+                        Settings.System.getIntForUser(
+                                context.getContentResolver(),
+                                Settings.System.STATUS_BAR_CUSTOM_HEADER_HEIGHT,
+                                CUSTOM_HEADER_HEIGHT_DEFAULT_DP,
+                                UserHandle.USER_CURRENT)));
+   }
+
+   public static int getCustomHeaderHeightSettingPx(Context context) {
+        return (int)
+                android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_DIP,
+                        getCustomHeaderHeightSettingDp(context) * CUSTOM_HEADER_HEIGHT_VISUAL_BOOST,
+                        context.getResources().getDisplayMetrics());
+   }
+
+    /** True when the custom QS header image is enabled (defaults on, like legacy QS header). */
+    public static boolean isCustomHeaderImageEnabled(Context context) {
+        return Settings.System.getIntForUser(
+                        context.getContentResolver(),
+                        Settings.System.STATUS_BAR_CUSTOM_HEADER,
+                        1,
+                        UserHandle.USER_CURRENT)
+                == 1;
+    }
+
    /** Content row height for the active custom QS header clock (excludes status bar / notch). */
    public static int getCustomQsHeaderContentHeight(Context context) {
         Resources res = context.getResources();
+        // status_bar_custom_header_height is decorative (full-panel background only). Layout
+        // insets follow the clock row so the height slider never shifts QS tiles.
         int style = Settings.System.getIntForUser(context.getContentResolver(),
                 "qs_header_clock_style", 2, UserHandle.USER_CURRENT);
         if (style == 3) {
@@ -164,6 +219,7 @@ public class TileUtils {
 
    /**
     * Full shade header height for custom QS clocks: content row + status bar inset (notch safe).
+    * [STATUS_BAR_CUSTOM_HEADER_HEIGHT] affects only the decorative background image, not this inset.
     */
    public static int getCustomQsShadeHeaderHeight(Context context) {
         return getCustomQsHeaderContentHeight(context)
@@ -183,19 +239,30 @@ public class TileUtils {
     */
    public static int getQsScrollViewPaddingTop(Context context) {
         Resources res = context.getResources();
-        if (isCustomQsHeaderClockEnabled(context)
-                && !LargeScreenUtils.shouldUseLargeScreenShadeHeader(res)) {
-            return getCustomQsShadeHeaderHeight(context);
+        if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(res)) {
+            return QSUtils.getQsHeaderSystemIconsAreaHeight(context);
         }
-        if (!LargeScreenUtils.shouldUseLargeScreenShadeHeader(res)) {
+        KeyguardManager km = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
+        boolean onKeyguard = km != null && km.isKeyguardLocked();
+        // Lockscreen QS: decorative custom header image is hidden — avoid large scroll inset jumps.
+        if (onKeyguard) {
+            if (isCustomQsHeaderClockEnabled(context)) {
+                return getCustomQsShadeHeaderHeight(context);
+            }
             return LargeScreenHeaderHelper.getLargeScreenHeaderHeight(context);
         }
-        return QSUtils.getQsHeaderSystemIconsAreaHeight(context);
+        if (isCustomQsHeaderClockEnabled(context) || isCustomHeaderImageEnabled(context)) {
+            return getCustomQsShadeHeaderHeight(context);
+        }
+        return LargeScreenHeaderHelper.getLargeScreenHeaderHeight(context);
    }
 
    /** Top padding for the expanded QS tile grid, accounting for header + widgets. */
    public static int getQsPanelPaddingTop(Context context) {
         Resources res = context.getResources();
+        if (usesMaterialLabeledQsStyle(context)) {
+            return res.getDimensionPixelSize(R.dimen.qs_panel_padding_top_custom);
+        }
         if (isCustomQsHeaderClockEnabled(context)) {
             if (canShowQsWidgets(context)) {
                 // Scroll view already clears the custom header; pad only for widgets + tiles gap.

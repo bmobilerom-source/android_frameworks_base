@@ -21,6 +21,7 @@ import android.content.Context
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Bundle
+import android.provider.Settings
 import android.util.IndentingPrintWriter
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -28,17 +29,18 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +75,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -82,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.viewinterop.AndroidView
+import com.bosphere.fadingedgelayout.FadingEdgeLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -121,12 +127,40 @@ import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewMo
 import com.android.systemui.qs.flags.QSComposeFragment
 import com.android.systemui.qs.footer.ui.compose.FooterActions
 import com.android.systemui.qs.panels.ui.compose.EditMode
+import com.android.systemui.qs.panels.ui.compose.IosControlPanel
+import com.android.systemui.qs.panels.ui.compose.NothingBentoBottomBar
+import com.android.systemui.qs.panels.ui.compose.NothingIosControlPanel
+import com.android.systemui.qs.panels.ui.compose.NothingOsBottomBar
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
+import com.android.systemui.qs.panels.ui.compose.QsWidgetsCard
+import com.android.systemui.qs.panels.ui.compose.hidesQsMediaObjectInLayout
+import com.android.systemui.qs.panels.ui.compose.IosMediaSessionHolder
+import com.android.systemui.qs.panels.ui.compose.QsPanelBackgroundImageHost
+import com.android.systemui.qs.panels.ui.compose.rememberQsHeaderBackgroundHeightDp
+import com.android.systemui.qs.panels.ui.compose.hidesTopBrightnessSlot
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQsSquishinessFraction
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.verticalSquish
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.rememberQsSliderTokens
+import com.android.systemui.qs.panels.ui.compose.showsQsWidgetsCardAboveBottomBar
+import com.android.systemui.qs.panels.ui.compose.showsQsWidgetsCardInControlPanel
+import com.android.systemui.qs.panels.ui.compose.showsQsWidgetsCardInMediaSlot
+import com.android.systemui.qs.panels.ui.compose.showsIosControlPanelAtBottom
+import com.android.systemui.qs.panels.ui.compose.showsIosControlPanelInBrightnessSlot
+import com.android.systemui.qs.panels.ui.compose.showsNothingBentoBottomBar
+import com.android.systemui.qs.panels.ui.compose.showsNothingIosPanelAtBottom
+import com.android.systemui.qs.panels.ui.compose.FloatingQsFooter
+import com.android.systemui.qs.panels.ui.compose.MaterialLabeledBrightnessRow
+import com.android.systemui.qs.panels.ui.compose.hidesStandardFooterActionsBar
+import com.android.systemui.qs.panels.ui.compose.showsMaterialLabeledBrightnessRow
+import com.android.systemui.qs.panels.ui.compose.usesMaterialLabeledStyle
+import com.android.systemui.qs.panels.ui.compose.showsNothingOsBottomBar
 import com.android.systemui.qs.shared.ui.ElementKeys
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.util.LifecycleFragment
 import com.android.systemui.util.animation.UniqueObjectHostView
 import com.android.systemui.util.asIndenting
@@ -201,9 +235,16 @@ constructor(
         savedInstanceState: Bundle?,
     ): View {
         val context = inflater.context
+        val qsContainer =
+            FrameLayout(context).apply {
+                id = R.id.quick_settings_container
+                clipChildren = false
+                clipToPadding = false
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            }
         val composeView =
             ComposeView(context).apply {
-                id = R.id.quick_settings_container
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 repeatWhenAttached {
                     repeatOnLifecycle(Lifecycle.State.CREATED) {
                         setViewTreeOnBackPressedDispatcherOwner(
@@ -223,6 +264,11 @@ constructor(
                     }
                 }
             }
+        qsContainer.addView(
+            composeView,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+        )
 
         val frame =
             FrameLayoutTouchPassthrough(
@@ -235,21 +281,53 @@ constructor(
                 viewModel::emitMotionEventForFalsingSwipeNested,
             )
         frame.addView(
-            composeView,
+            qsContainer,
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT,
+        )
+        frame.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    IosMediaSessionHolder.acquire(context)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    IosMediaSessionHolder.release()
+                }
+            }
+        )
+        qsContainer.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    qsContainer.removeOnAttachStateChangeListener(this)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {}
+            }
         )
         return frame
     }
 
     @Composable
     private fun Content() {
-        PlatformTheme(isDarkTheme = true) {
+        val context = LocalContext.current
+        val qsIosStyle = rememberQsIosStyle()
+        val materialLabeledQs = qsIosStyle.usesMaterialLabeledStyle()
+        LaunchedEffect(materialLabeledQs) {
+            // Style 6: show the system media pill only for active playback (not recommendations/idle).
+            viewModel.qsMediaHost.showsOnlyActiveMedia = materialLabeledQs
+            viewModel.qsMediaHost.updateViewVisibility()
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            QsPanelBackgroundImage()
+            PlatformTheme(isDarkTheme = true) {
             ProvideShortcutHelperIndication(interactionsConfig = interactionsConfig()) {
-                AnimatedVisibility(
-                    visible = viewModel.isQsVisibleAndAnyShadeExpanded,
+                val qsContentVisible = viewModel.isQsVisibleAndAnyShadeExpanded
+                Box(
                     modifier =
-                        Modifier.graphicsLayer { alpha = viewModel.viewAlpha }
+                        Modifier.graphicsLayer {
+                            alpha = if (qsContentVisible) viewModel.viewAlpha else 0f
+                        }
                             // Clipping before translation to match QSContainerImpl.onDraw
                             .offset {
                                 IntOffset(x = 0, y = viewModel.viewTranslationY.fastRoundToInt())
@@ -264,6 +342,7 @@ constructor(
                             // alpha 0, but touches are still being captured by the composables.
                             .gesturesDisabled(viewModel.showingMirror),
                 ) {
+                    if (qsContentVisible) {
                     val isEditing by
                         viewModel.containerViewModel.editModeViewModel.isEditing
                             .collectAsStateWithLifecycle()
@@ -293,9 +372,80 @@ constructor(
                             CollapsableQuickSettingsSTL()
                         }
                     }
+                    }
                 }
             }
         }
+        }
+    }
+
+    /**
+     * Milestone QS header band: same height + CENTER_CROP for static and animated.
+     * Bottom fade via [FadingEdgeLayout] (DST_IN) so GIF/static pixels blend into the shade.
+     */
+    @Composable
+    private fun QsPanelBackgroundImage() {
+        val showHeader = viewModel.shouldShowCustomHeaderBackground
+        if (!showHeader) {
+            return
+        }
+        val density = LocalDensity.current
+        val bandHeight = rememberQsHeaderBackgroundHeightDp()
+        // ~40% of band, capped at 180dp so tall headers keep subject visible
+        val fadeHeightPx = with(density) { minOf(bandHeight * 0.4f, 180.dp).roundToPx() }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(bandHeight),
+            factory = { ctx ->
+                val imageView =
+                    ImageView(ctx).apply {
+                        id = R.id.qs_panel_background_image
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        adjustViewBounds = false
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        layoutParams =
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                            )
+                    }
+                FadingEdgeLayout(ctx).apply {
+                    setFadeEdges(
+                        /* fadeTop= */ false,
+                        /* fadeLeft= */ false,
+                        /* fadeBottom= */ true,
+                        /* fadeRight= */ false,
+                    )
+                    setFadeSizes(0, 0, fadeHeightPx, 0)
+                    addView(imageView)
+                    QsPanelBackgroundImageHost.register(imageView)
+                }
+            },
+            onRelease = { fading ->
+                val imageView =
+                    fading.findViewById<ImageView>(R.id.qs_panel_background_image)
+                if (imageView != null) {
+                    QsPanelBackgroundImageHost.unregister(imageView)
+                }
+            },
+            update = { fading ->
+                fading.setFadeEdges(
+                    /* fadeTop= */ false,
+                    /* fadeLeft= */ false,
+                    /* fadeBottom= */ true,
+                    /* fadeRight= */ false,
+                )
+                fading.setFadeSizes(0, 0, fadeHeightPx, 0)
+                val imageView =
+                    fading.findViewById<ImageView>(R.id.qs_panel_background_image)
+                        ?: return@AndroidView
+                QsPanelBackgroundImageHost.applyLayout(
+                    imageView.context,
+                    imageView,
+                    imageView.drawable,
+                )
+            },
+        )
     }
 
     /**
@@ -584,6 +734,9 @@ constructor(
             viewModel.containerViewModel.quickQuickSettingsViewModel.squishinessViewModel
                 .squishiness
                 .collectAsStateWithLifecycle()
+        val qsIosStyle = rememberQsIosStyle()
+        val hideMedia = qsIosStyle.hidesQsMediaObjectInLayout()
+        val qqsSquishiness = rememberQsSquishinessFraction { squishiness }
 
         Column(modifier = Modifier.sysuiResTag(ResIdTags.quickQsPanel)) {
             Box(
@@ -613,6 +766,32 @@ constructor(
                         }
                         .padding(top = { qqsPadding }, bottom = { bottomPadding })
             ) {
+                val Controls =
+                    @Composable {
+                        when {
+                            qsIosStyle.showsMaterialLabeledBrightnessRow() ->
+                                MaterialLabeledBrightnessRow(
+                                    brightnessViewModel =
+                                        viewModel.containerViewModel.brightnessSliderViewModel,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    squishiness = qqsSquishiness,
+                                )
+                            qsIosStyle.showsIosControlPanelInBrightnessSlot() ->
+                                IosControlPanel(
+                                    brightnessViewModel =
+                                        viewModel.containerViewModel.brightnessSliderViewModel,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    squishiness = qqsSquishiness,
+                                )
+                            qsIosStyle.showsQsWidgetsCardInMediaSlot() ||
+                                qsIosStyle.showsQsWidgetsCardInControlPanel() ||
+                                qsIosStyle.showsQsWidgetsCardAboveBottomBar() ->
+                                QsWidgetsCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    squishiness = qqsSquishiness,
+                                )
+                        }
+                    }
                 val Tiles =
                     @Composable {
                         QuickQuickSettings(
@@ -621,8 +800,11 @@ constructor(
                     }
                 val Media =
                     @Composable {
-                        if (viewModel.qqsMediaVisible) {
-                            MediaObject(mediaHost = viewModel.qqsMediaHost)
+                        when {
+                            qsIosStyle.showsQsWidgetsCardInMediaSlot() -> Unit
+                            hideMedia -> Unit
+                            viewModel.qqsMediaVisible ->
+                                MediaObject(mediaHost = viewModel.qqsMediaHost)
                         }
                     }
 
@@ -637,31 +819,35 @@ constructor(
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
                         QuickQuickSettingsLayout(
+                            controls = Controls,
                             tiles = Tiles,
                             media = Media,
-                            mediaInRow = viewModel.qqsMediaInRow,
+                            mediaInRow = viewModel.qqsMediaInRow && !hideMedia,
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
         }
     }
 
     @Composable
     private fun SceneScope.QuickSettingsElement() {
         val qqsPadding = viewModel.qqsHeaderHeight
-        val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
         Column(
             modifier =
-                Modifier.collapseExpandSemanticAction(
-                    stringResource(id = R.string.accessibility_quick_settings_collapse)
-                )
+                Modifier.fillMaxSize()
+                    .collapseExpandSemanticAction(
+                        stringResource(id = R.string.accessibility_quick_settings_collapse)
+                    )
         ) {
             if (viewModel.isQsEnabled) {
+                val containerViewModel = viewModel.containerViewModel
+                val qsIosStyleOuter = rememberQsIosStyle()
+                val materialLabeledQs = qsIosStyleOuter.usesMaterialLabeledStyle()
+                // Pack tiles/cards/footer from the top; leftover shade height sits below via Spacer.
                 Box(
                     modifier =
-                        Modifier.element(ElementKeys.QuickSettingsContent).fillMaxSize().weight(1f)
+                        Modifier.element(ElementKeys.QuickSettingsContent).fillMaxWidth()
                 ) {
                     DisposableEffect(Unit) {
                         lifecycleScope.launch { scrollState.scrollTo(0) }
@@ -670,7 +856,8 @@ constructor(
 
                     Column(
                         modifier =
-                            Modifier.onPlaced { coordinates ->
+                            Modifier.fillMaxWidth()
+                                .onPlaced { coordinates ->
                                     val positionOnScreen = coordinates.positionOnScreen()
                                     val left = positionOnScreen.x
                                     val right = left + coordinates.size.width
@@ -693,20 +880,75 @@ constructor(
                                 .verticalScroll(scrollState)
                                 .sysuiResTag(ResIdTags.qsScroll)
                     ) {
-                        val containerViewModel = viewModel.containerViewModel
+                        val qsIosStyle = rememberQsIosStyle()
+                        LaunchedEffect(qsIosStyle) {
+                            scrollState.scrollTo(0)
+                        }
+                        val qsSquishiness =
+                            rememberQsSquishinessFraction { viewModel.squishinessFraction }
+                        val sliderTokens = rememberQsSliderTokens()
+                        key(qsIosStyle) {
                         Spacer(
-                            modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
+                            modifier =
+                                Modifier.height {
+                                    qqsPadding
+                                }
                         )
                         val BrightnessSlider =
                             @Composable {
-                                BrightnessSliderContainer(
-                                    viewModel = containerViewModel.brightnessSliderViewModel,
-                                    modifier =
-                                        Modifier.fillMaxWidth()
-                                            .height(
-                                                QuickSettingsShade.Dimensions.BrightnessSliderHeight
-                                            ),
-                                )
+                                when {
+                                    qsIosStyle.showsMaterialLabeledBrightnessRow() ->
+                                        MaterialLabeledBrightnessRow(
+                                            brightnessViewModel =
+                                                containerViewModel.brightnessSliderViewModel,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            squishiness = qsSquishiness,
+                                        )
+                                    qsIosStyle.showsIosControlPanelInBrightnessSlot() ->
+                                        IosControlPanel(
+                                            brightnessViewModel =
+                                                containerViewModel.brightnessSliderViewModel,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            squishiness = qsSquishiness,
+                                        )
+                                    qsIosStyle.showsQsWidgetsCardInMediaSlot() ->
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement =
+                                                spacedBy(QuickSettingsShade.Dimensions.Padding),
+                                        ) {
+                                            QsWidgetsCard(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                squishiness = qsSquishiness,
+                                            )
+                                            BrightnessSliderContainer(
+                                                viewModel =
+                                                    containerViewModel.brightnessSliderViewModel,
+                                                modifier =
+                                                    Modifier.fillMaxWidth()
+                                                        .height(
+                                                            QuickSettingsShade.Dimensions
+                                                                .BrightnessSliderHeight
+                                                        )
+                                                        .verticalSquish(qsSquishiness),
+                                                containerColor = sliderTokens.track,
+                                            )
+                                        }
+                                    qsIosStyle.hidesTopBrightnessSlot() -> {}
+                                    else ->
+                                        BrightnessSliderContainer(
+                                            viewModel =
+                                                containerViewModel.brightnessSliderViewModel,
+                                            modifier =
+                                                Modifier.fillMaxWidth()
+                                                    .height(
+                                                        QuickSettingsShade.Dimensions
+                                                            .BrightnessSliderHeight
+                                                    )
+                                                    .verticalSquish(qsSquishiness),
+                                            containerColor = sliderTokens.track,
+                                        )
+                                }
                             }
                         val TileGrid =
                             @Composable {
@@ -720,11 +962,16 @@ constructor(
                             }
                         val Media =
                             @Composable {
-                                if (viewModel.qsMediaVisible) {
-                                    MediaObject(
-                                        mediaHost = viewModel.qsMediaHost,
-                                        update = { translationY = viewModel.qsMediaTranslationY },
-                                    )
+                                when {
+                                    qsIosStyle.showsQsWidgetsCardInMediaSlot() -> Unit
+                                    viewModel.qsMediaVisible &&
+                                        !qsIosStyle.hidesQsMediaObjectInLayout() ->
+                                        MediaObject(
+                                            mediaHost = viewModel.qsMediaHost,
+                                            update = {
+                                                translationY = viewModel.qsMediaTranslationY
+                                            },
+                                        )
                                 }
                             }
                         Box(
@@ -741,19 +988,116 @@ constructor(
                                 brightness = BrightnessSlider,
                                 tiles = TileGrid,
                                 media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
+                                mediaInRow =
+                                    viewModel.qsMediaInRow &&
+                                        !qsIosStyle.hidesQsMediaObjectInLayout(),
                             )
                         }
+                        if (qsIosStyle.showsIosControlPanelAtBottom()) {
+                            IosControlPanel(
+                                brightnessViewModel =
+                                    viewModel.containerViewModel.brightnessSliderViewModel,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .padding(
+                                            horizontal = qsHorizontalMargin(),
+                                            vertical = QuickSettingsShade.Dimensions.Padding,
+                                        ),
+                                squishiness = qsSquishiness,
+                            )
+                        }
+                        if (qsIosStyle.showsNothingOsBottomBar()) {
+                            if (qsIosStyle.showsQsWidgetsCardAboveBottomBar()) {
+                                QsWidgetsCard(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(
+                                                horizontal = qsHorizontalMargin(),
+                                                vertical = QuickSettingsShade.Dimensions.Padding,
+                                            ),
+                                    squishiness = qsSquishiness,
+                                )
+                            }
+                            NothingOsBottomBar(
+                                brightnessViewModel = containerViewModel.brightnessSliderViewModel,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .padding(
+                                            horizontal = qsHorizontalMargin(),
+                                            vertical = QuickSettingsShade.Dimensions.Padding,
+                                        )
+                                        .verticalSquish(qsSquishiness),
+                            )
+                        }
+                        if (qsIosStyle.showsNothingBentoBottomBar()) {
+                            if (qsIosStyle.showsQsWidgetsCardAboveBottomBar()) {
+                                QsWidgetsCard(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(
+                                                horizontal = qsHorizontalMargin(),
+                                                vertical = QuickSettingsShade.Dimensions.Padding,
+                                            ),
+                                    squishiness = qsSquishiness,
+                                )
+                            }
+                            NothingBentoBottomBar(
+                                brightnessViewModel = containerViewModel.brightnessSliderViewModel,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .padding(
+                                            horizontal = qsHorizontalMargin(),
+                                            vertical = QuickSettingsShade.Dimensions.Padding,
+                                        )
+                                        .verticalSquish(qsSquishiness),
+                            )
+                        }
+                        if (qsIosStyle.showsNothingIosPanelAtBottom()) {
+                            NothingIosControlPanel(
+                                brightnessViewModel =
+                                    viewModel.containerViewModel.brightnessSliderViewModel,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .padding(
+                                            horizontal = qsHorizontalMargin(),
+                                            vertical = QuickSettingsShade.Dimensions.Padding,
+                                        ),
+                                squishiness = qsSquishiness,
+                            )
+                        }
+                        val editButtonFactory =
+                            remember(containerViewModel) {
+                                containerViewModel.toolbarViewModelFactory.create()
+                                    .editModeButtonViewModelFactory
+                            }
+                        if (!qsIosStyle.hidesStandardFooterActionsBar()) {
+                            QuickSettingsTheme {
+                                FooterActions(
+                                    viewModel = viewModel.footerActionsViewModel,
+                                    qsVisibilityLifecycleOwner = this@QSFragmentCompose,
+                                    modifier =
+                                        Modifier.sysuiResTag(ResIdTags.qsFooterActions)
+                                            .element(ElementKeys.FooterActions),
+                                )
+                            }
+                        } else if (materialLabeledQs) {
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .padding(horizontal = qsHorizontalMargin())
+                                        .padding(top = 8.dp, bottom = 12.dp),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                QuickSettingsTheme {
+                                    FloatingQsFooter(
+                                        viewModel = viewModel.footerActionsViewModel,
+                                        editModeButtonViewModelFactory = editButtonFactory,
+                                    )
+                                }
+                            }
+                        }
+                        }
                     }
-                }
-                QuickSettingsTheme {
-                    FooterActions(
-                        viewModel = viewModel.footerActionsViewModel,
-                        qsVisibilityLifecycleOwner = this@QSFragmentCompose,
-                        modifier =
-                            Modifier.sysuiResTag(ResIdTags.qsFooterActions)
-                                .element(ElementKeys.FooterActions),
-                    )
                 }
             }
         }
@@ -1062,20 +1406,27 @@ private fun MediaObject(
 @Composable
 @VisibleForTesting
 fun QuickQuickSettingsLayout(
+    controls: @Composable () -> Unit = {},
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
 ) {
     if (mediaInRow) {
-        Row(
-            horizontalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
         ) {
-            Box(modifier = Modifier.weight(1f)) { tiles() }
-            Box(modifier = Modifier.weight(1f)) { media() }
+            controls()
+            Row(
+                horizontalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) { tiles() }
+                Box(modifier = Modifier.weight(1f)) { media() }
+            }
         }
     } else {
         Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
+            controls()
             tiles()
             media()
         }

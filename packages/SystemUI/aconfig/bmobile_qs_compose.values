@@ -1,0 +1,13 @@
+// BMobile: enable Compose Quick Settings so qs_ios_style panel layouts render.
+flag_value {
+    package: "com.android.systemui"
+    name: "qs_ui_refactor"
+    state: ENABLED
+    permission: READ_ONLY
+}
+flag_value {
+    package: "com.android.systemui"
+    name: "qs_ui_refactor_compose_fragment"
+    state: ENABLED
+    permission: READ_ONLY
+}

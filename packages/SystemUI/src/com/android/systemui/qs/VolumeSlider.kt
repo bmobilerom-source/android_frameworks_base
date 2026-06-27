@@ -92,8 +92,8 @@ class VolumeSlider(context: Context, attrs: AttributeSet? = null) : VerticalSlid
                 isUserAdjusting = true
                 setVolumeFromProgress()
                 val volHapticsIntensity = Settings.System.getIntForUser(context.getContentResolver(),
-                        "volume_slider_haptics_intensity", 1, UserHandle.USER_CURRENT)
-                performSliderHaptics(volHapticsIntensity)
+                        "volume_slider_haptics_intensity", 2, UserHandle.USER_CURRENT)
+                performSliderHaptics(volHapticsIntensity.coerceAtLeast(2))
             }
         })
     }

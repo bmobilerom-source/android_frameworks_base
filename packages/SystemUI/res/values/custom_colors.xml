@@ -19,12 +19,16 @@
     <color name="tile_percentage_color">@*android:color/system_accent1_700</color>
     <color name="brightness_track_color">@*android:color/system_neutral1_50</color>
      <color name="qs_controls_container_bg_color_dark">@android:color/system_neutral1_800</color>
-     <color name="qs_controls_container_bg_color_light">@android:color/system_neutral1_50</color>
+     <color name="qs_controls_container_bg_color_light">@android:color/system_neutral2_100</color>
      <color name="qs_controls_bg_color_dark">@android:color/system_neutral1_900</color>
-     <color name="qs_controls_bg_color_light">@android:color/system_neutral1_100</color>
+     <color name="qs_controls_bg_color_light">@android:color/system_neutral2_100</color>
      <color name="qs_controls_active_color_dark">@android:color/system_accent1_100</color>
      <color name="qs_controls_active_color_light">@android:color/system_accent1_600</color>
+
+     <!-- Monet tertiary — warning-style active fill for camera / torch / interface widgets -->
+     <color name="qs_controls_warning_tile_color_dark">@android:color/system_accent3_200</color>
+     <color name="qs_controls_warning_tile_color_light">@android:color/system_accent3_600</color>
  
-     <color name="qs_controls_surface_color">@android:color/system_neutral1_50</color>
+     <color name="qs_controls_surface_color">@android:color/system_neutral2_100</color>
 
 </resources>

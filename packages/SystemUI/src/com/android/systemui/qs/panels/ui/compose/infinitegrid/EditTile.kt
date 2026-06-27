@@ -116,6 +116,14 @@ import com.android.systemui.qs.panels.ui.compose.bounceableInfo
 import com.android.systemui.qs.panels.ui.compose.dragAndDropRemoveZone
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileList
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileSource
+import com.android.systemui.qs.panels.ui.compose.IosCircularTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.rememberNothingBentoDesign
+import com.android.systemui.qs.panels.ui.compose.rememberNothingOsDesign
+import com.android.systemui.qs.panels.ui.compose.rememberQsIosStyle
+import com.android.systemui.qs.panels.ui.compose.usesCircularIconTiles
+import com.android.systemui.qs.panels.ui.compose.usesNothingBentoStyle
+import com.android.systemui.qs.panels.ui.compose.usesNothingMonochromeTiles
+import com.android.systemui.qs.panels.ui.compose.usesNothingOsStyle
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileArrangementPadding
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
@@ -732,9 +740,18 @@ private fun MeasureScope.iconHorizontalCenter(containerSize: Int): Float {
         CommonTileDefaults.TilePadding.toPx()
 }
 
+@Composable
 private fun Modifier.tileBackground(color: Color): Modifier {
+    val qsStyle = rememberQsIosStyle()
+    val cornerRadius =
+        when {
+            qsStyle.usesNothingBentoStyle() -> rememberNothingBentoDesign().pillCornerRadius
+            qsStyle.usesNothingMonochromeTiles() -> rememberNothingOsDesign().wideTileCornerRadius
+            qsStyle.usesCircularIconTiles() -> IosCircularTileCornerRadius
+            else -> InactiveCornerRadius
+        }
     // Clip tile contents from overflowing past the tile
-    return clip(RoundedCornerShape(InactiveCornerRadius)).drawBehind { drawRect(color) }
+    return clip(RoundedCornerShape(cornerRadius)).drawBehind { drawRect(color) }
 }
 
 private object EditModeTileDefaults {

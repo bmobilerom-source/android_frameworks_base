@@ -165,13 +165,13 @@ fun FooterActions(
 
     val backgroundColor = colorAttr(R.attr.underSurface)
     val contentColor = MaterialTheme.colorScheme.onSurface
-    val backgroundTopRadius = dimensionResource(R.dimen.qs_corner_radius)
+    val backgroundRadius = dimensionResource(R.dimen.qs_corner_radius)
     val backgroundModifier =
-        remember(backgroundColor, backgroundAlpha, backgroundTopRadius) {
+        remember(backgroundColor, backgroundAlpha, backgroundRadius) {
             Modifier.fadingBackground(
                 backgroundColor,
                 backgroundAlpha::value,
-                RoundedCornerShape(topStart = backgroundTopRadius, topEnd = backgroundTopRadius),
+                RoundedCornerShape(backgroundRadius),
             )
         }
 

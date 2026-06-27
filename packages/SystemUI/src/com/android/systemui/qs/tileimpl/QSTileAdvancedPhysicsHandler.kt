@@ -19,8 +19,8 @@ class QSTileAdvancedPhysicsHandler(private val targetView: View) {
     // Defaults; overridden per user setting via SystemAnimationEffects.
     private val pressScale: Float get() =
         SystemAnimationEffects.getQsTilePressScale(targetView.context)
-    private val pressAlpha: Float = 0.80f
-    private val pressElevation: Float = -12f
+    private val pressAlpha: Float = 0.72f
+    private val pressElevation: Float = -16f
     private val releaseDurationMs: Long = 380L
     private val pressDurationMs: Long = 80L
     private val bounceScale: Float get() =
@@ -96,7 +96,7 @@ class QSTileAdvancedPhysicsHandler(private val targetView: View) {
         targetView.elevation = pressElevationShadow
         
         // Strong haptic feedback for immediate response
-        vibrator?.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
+        vibrator?.vibrate(VibrationEffect.createOneShot(85, 255))
     }
 
     fun animatePress() {
@@ -172,7 +172,7 @@ class QSTileAdvancedPhysicsHandler(private val targetView: View) {
             .start()
             
         // Release haptic feedback
-        vibrator?.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
+        vibrator?.vibrate(VibrationEffect.createOneShot(60, 200))
     }
 
     private fun animateEnhancedShake() {
