@@ -162,6 +162,7 @@ public class StatusBarHeaderMachine {
 
     public StatusBarHeaderMachine(Context context) {
         mContext = context;
+        QsHeaderImageKeep.touch();
         DaylightHeaderProvider defaultProvider = new DaylightHeaderProvider(context);
         addProvider(defaultProvider);
         mDefaultProviderName = defaultProvider.getName();

@@ -252,14 +252,6 @@ public class QuickStatusBarHeader extends FrameLayout
         boolean wasExpanded = mExpanded;
         mExpanded = expanded;
         quickQSPanelController.setExpanded(expanded);
-        Log.d("QSHeader", "QS expansion state changed: " + wasExpanded + " -> " + expanded);
-        // #region agent log
-        try {
-            java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-            fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:237\",\"message\":\"QS expansion state changed\",\"data\":{\"from\":" + wasExpanded + ",\"to\":" + expanded + ",\"qsHeaderImageViewSize\":\"" + (mQsHeaderImageView != null ? mQsHeaderImageView.getWidth() + "x" + mQsHeaderImageView.getHeight() : "null") + "\"},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"L\"}\n");
-            fw.close();
-        } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-        // #endregion
     }
 
     public void setExpansion(boolean forceExpanded, float expansionFraction, float panelTranslationY) {
@@ -332,30 +324,12 @@ public class QuickStatusBarHeader extends FrameLayout
 
     @Override
     public void updateHeader(final Drawable headerImage, final boolean force) {
-        Log.d("QSHeader", "updateHeader called - drawable: " + headerImage + ", force: " + force);
         if (headerImage != null) {
-            Log.d("QSHeader", "Header drawable type: " + headerImage.getClass().getSimpleName());
             Log.d("QSHeader", "Header drawable bounds: " + headerImage.getBounds());
             if (headerImage instanceof android.graphics.drawable.ColorDrawable) {
                 int color = ((android.graphics.drawable.ColorDrawable) headerImage).getColor();
-                Log.d("QSHeader", "ColorDrawable color: #" + Integer.toHexString(color));
             }
-            // #region agent log
-            try {
-                java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-                fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:312\",\"message\":\"updateHeader called\",\"data\":{\"drawableType\":\"" + headerImage.getClass().getSimpleName() + "\",\"bounds\":\"" + headerImage.getBounds() + "\",\"force\":" + force + ",\"mExpanded\":" + mExpanded + "},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n");
-                fw.close();
-            } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-            // #endregion
         } else {
-            Log.w("QSHeader", "updateHeader called with null drawable!");
-            // #region agent log
-            try {
-                java.io.FileWriter fw = new java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true);
-                fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"QuickStatusBarHeader.java:312\",\"message\":\"updateHeader called with null drawable\",\"data\":{\"force\":" + force + ",\"mExpanded\":" + mExpanded + "},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n");
-                fw.close();
-            } catch (Exception e) { Log.d("QSHeader", "Log write failed", e); }
-            // #endregion
         }
         post(new Runnable() {
             public void run() {
@@ -465,29 +439,22 @@ public class QuickStatusBarHeader extends FrameLayout
                     try {
                         mCurrentBackground = getContext().getDrawable(resId);
                         if (mCurrentBackground != null) {
-                            Log.d("QSHeader", "Loaded default header drawable from resId: " + resId + " - " + mCurrentBackground);
                             break;
                         }
                     } catch (Exception e) {
-                        Log.d("QSHeader", "Failed to load drawable resId: " + resId + " - " + e.getMessage());
                     }
                 }
 
                 if (mCurrentBackground == null) {
-                    Log.w("QSHeader", "No default header drawables available");
                 }
                 if (mCurrentBackground != null) {
-                    Log.d("QSHeader", "Setting fallback drawable: " + mCurrentBackground +
-                          " to view: " + mQsHeaderImageView);
                     mQsHeaderImageView.setImageDrawable(mCurrentBackground);
                     mQsHeaderImageView.setVisibility(View.VISIBLE);
 
                     // Debug drawable properties
-                    Log.d("QSHeader", "Fallback drawable type: " + mCurrentBackground.getClass().getSimpleName());
                     Log.d("QSHeader", "Fallback drawable bounds: " + mCurrentBackground.getBounds());
                     if (mCurrentBackground instanceof android.graphics.drawable.ColorDrawable) {
                         int color = ((android.graphics.drawable.ColorDrawable) mCurrentBackground).getColor();
-                        Log.d("QSHeader", "Fallback ColorDrawable color: #" + Integer.toHexString(color));
                     }
                 } else {
                     mQsHeaderImageView.setVisibility(View.GONE);
