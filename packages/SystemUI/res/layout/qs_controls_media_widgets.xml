@@ -19,105 +19,157 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent">
-        <com.android.systemui.animation.view.LaunchableImageView
-            android:id="@+id/media_art_bg"
+
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:focusable="true"
-            android:clickable="true"
-            android:scaleType="centerCrop"/>
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/qs_controls_tile_height"
-            android:orientation="vertical"
-            android:paddingTop="16dp"
-            android:paddingHorizontal="16dp">
-            <LinearLayout
-                android:id="@+id/media_title_container"
+            android:layout_height="match_parent">
+
+            <com.android.systemui.animation.view.LaunchableImageView
+                android:id="@+id/media_art_bg"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <TextView
-                    android:id="@+id/media_title"
+                android:layout_height="match_parent"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+
+            <View
+                android:id="@+id/media_scrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/qs_controls_media_scrim"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no" />
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/media_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="true"
+                android:clipToPadding="true"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="4dp">
+
+                <LinearLayout
+                    android:id="@+id/media_title_container"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="@string/no_media_playing"
-                    android:textSize="18sp"
-                    android:textColor="@*android:color/white"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="horizontal"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <TextView
+                        android:id="@+id/media_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="marquee"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:maxLines="1"
+                        android:scrollHorizontally="true"
+                        android:singleLine="true"
+                        android:text="@string/no_media_playing"
+                        android:textColor="@android:color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/player_icon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center_vertical"
+                        android:layout_marginStart="8dp"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/artist_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="marquee"
-                    android:maxLines="1"
                     android:focusable="true"
                     android:focusableInTouchMode="true"
-                    android:singleLine="true"
                     android:marqueeRepeatLimit="marquee_forever"
+                    android:maxLines="1"
                     android:scrollHorizontally="true"
-                    android:layout_weight="1" />
-                <ImageView
-                    android:id="@+id/player_icon"
+                    android:singleLine="true"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="12sp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/media_title_container" />
+
+                <LinearLayout
+                    android:id="@+id/media_controls"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    app:layout_constraintBottom_toTopOf="@id/media_page_indicator"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/artist_name"
+                    app:layout_constraintVertical_bias="1.0">
+
+                    <ImageView
+                        android:id="@+id/previous_button"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_weight="1"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/controls_media_button_prev"
+                        android:focusable="true"
+                        android:padding="8dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_media_controls_prev"
+                        app:tint="@android:color/white" />
+
+                    <ImageView
+                        android:id="@+id/play_button"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_weight="1"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/controls_media_button_play"
+                        android:focusable="true"
+                        android:padding="6dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_media_play"
+                        app:tint="@android:color/white" />
+
+                    <ImageView
+                        android:id="@+id/next_button"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_weight="1"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/controls_media_button_next"
+                        android:focusable="true"
+                        android:padding="8dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_media_controls_next"
+                        app:tint="@android:color/white" />
+                </LinearLayout>
+
+                <com.android.systemui.qs.QsControlsPageIndicator
+                    android:id="@+id/media_page_indicator"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"/>
-            </LinearLayout>
-            <TextView
-                android:id="@+id/artist_name"
-                android:layout_below="@+id/media_title_container"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="13sp"
-                android:ellipsize="marquee"
-                android:maxLines="1"
-                android:focusable="true"
-                android:textColor="@*android:color/white"
-                android:focusableInTouchMode="true"
-                android:singleLine="true"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:scrollHorizontally="true" />
-            <LinearLayout
-                android:layout_below="@+id/artist_name"
-                android:id="@+id/media_controls"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="32dp"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-                <ImageView
-                    android:id="@+id/previous_button"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_media_controls_prev"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:layout_marginEnd="8dp"/>
-                <ImageView
-                    android:id="@+id/play_button"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_media_play"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:layout_marginEnd="8dp"/>
-                <ImageView
-                    android:id="@+id/next_button"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:layout_weight="1"
-                    android:src="@drawable/ic_media_controls_next"/>
-            </LinearLayout>
-            <com.android.systemui.qs.QsControlsPageIndicator
-                android:id="@+id/media_page_indicator"
-                android:layout_alignParentBottom="true"
-                android:layout_centerHorizontal="true"
-                android:layout_marginBottom="4dp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"/>
-        </RelativeLayout>
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </FrameLayout>
     </androidx.cardview.widget.CardView>
 </androidx.constraintlayout.widget.ConstraintLayout>

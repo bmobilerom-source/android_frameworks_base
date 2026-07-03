@@ -6819,6 +6819,9 @@
     <!-- Default component for QR code scanner -->
     <string name="config_defaultQrCodeComponent"></string>
 
+    <!-- Default music player package for QS media card and media output routing -->
+    <string name="config_defaultMusicPlayerPackage" translatable="false">com.maloy.muzza</string>
+
     <!-- Whether Low Power Standby is supported and can be enabled. -->
     <bool name="config_lowPowerStandbySupported">false</bool>
 
