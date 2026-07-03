@@ -39,9 +39,10 @@ public final class SystemAnimationEffects {
     public static final int QS_TILE_MINIMAL = 1;
     public static final int QS_TILE_BOUNCE = 2;
 
+    // Durations kept far apart so stock / slow / fast are obvious on device.
     private static final long SCREEN_OFF_DURATION_STOCK_MS = 500L;
-    private static final long SCREEN_OFF_DURATION_SLOW_MS = 800L;
-    private static final long SCREEN_OFF_DURATION_FAST_MS = 250L;
+    private static final long SCREEN_OFF_DURATION_SLOW_MS = 1100L;
+    private static final long SCREEN_OFF_DURATION_FAST_MS = 160L;
 
     private SystemAnimationEffects() {}
 
@@ -79,24 +80,24 @@ public final class SystemAnimationEffects {
     public static float getQsTilePressScale(Context context) {
         switch (getQsTileAnimationStyle(context)) {
             case QS_TILE_BOUNCE:
-                return 0.78f;
+                return 0.70f;
             case QS_TILE_MINIMAL:
                 return 1.0f;
             case QS_TILE_STOCK:
             default:
-                return 0.82f;
+                return 0.86f;
         }
     }
 
     public static float getQsTileBounceScale(Context context) {
         switch (getQsTileAnimationStyle(context)) {
             case QS_TILE_BOUNCE:
-                return 1.12f;
+                return 1.18f;
             case QS_TILE_MINIMAL:
                 return 1.0f;
             case QS_TILE_STOCK:
             default:
-                return 1.08f;
+                return 1.06f;
         }
     }
 }
