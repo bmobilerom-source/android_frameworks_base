@@ -253,10 +253,16 @@ public class AnimationUtils {
         activityCloseExitAnim = null;
     }
 
-    // system_animation_style: 1=Pie, 2=Scale+Pie, 3=iOS, 4=Fade, 5=Zoom, 6=Instant, 7=Legacy
-    private static final long TRANSITION_DURATION_MS = 425L;
-    private static final long FADE_DURATION_MS = 300L;
-    private static final long INSTANT_DURATION_MS = 1L;
+    // system_animation_style:
+    // 0=Stock (XML), 1=Pie (Y-slide), 2=Scale+slide (Y+scale), 3=iOS (X-push),
+    // 4=Fade (alpha only), 5=Zoom (center scale, no slide), 6=Instant, 7=Legacy (rotate)
+    private static final long PIE_DURATION_MS = 425L;
+    private static final long SCALE_DURATION_MS = 380L;
+    private static final long IOS_DURATION_MS = 340L;
+    private static final long FADE_DURATION_MS = 280L;
+    private static final long ZOOM_DURATION_MS = 320L;
+    private static final long LEGACY_DURATION_MS = 400L;
+    private static final long INSTANT_DURATION_MS = 0L;
 
     private static Animation getActivityOpenEnterAnim(int animStyle) {
         if (activityOpenEnterAnim == null) {
@@ -299,7 +305,7 @@ public class AnimationUtils {
             case 7:
                 return createLegacyOpenEnterAnim();
             case 2:
-                return createPieScaleOpenEnterAnim();
+                return createScaleSlideOpenEnterAnim();
             case 1:
             default:
                 return createPieOpenEnterAnim();
@@ -319,7 +325,7 @@ public class AnimationUtils {
             case 7:
                 return createLegacyOpenExitAnim();
             case 2:
-                return createPieScaleOpenExitAnim();
+                return createScaleSlideOpenExitAnim();
             case 1:
             default:
                 return createPieOpenExitAnim();
@@ -339,7 +345,7 @@ public class AnimationUtils {
             case 7:
                 return createLegacyCloseEnterAnim();
             case 2:
-                return createPieScaleCloseEnterAnim();
+                return createScaleSlideCloseEnterAnim();
             case 1:
             default:
                 return createPieCloseEnterAnim();
@@ -359,25 +365,32 @@ public class AnimationUtils {
             case 7:
                 return createLegacyCloseExitAnim();
             case 2:
-                return createPieScaleCloseExitAnim();
+                return createScaleSlideCloseExitAnim();
             case 1:
             default:
                 return createPieCloseExitAnim();
         }
     }
 
-    // --- Style 1: Android P slide up ---
+    private static void finishTransition(Animation animation) {
+        animation.setFillEnabled(true);
+        animation.setFillAfter(true);
+        animation.setFillBefore(true);
+    }
+
+    // --- Style 1: Android P vertical slide (Y only, no scale) ---
     private static Animation createPieOpenEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         animationSet.setZAdjustment(Animation.ZORDER_TOP);
         TranslateAnimation translateAnimation = new TranslateAnimation(
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, 1f,
+                Animation.RELATIVE_TO_SELF, 1.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
         translateAnimation.setInterpolator(fastOutSlowIn());
-        translateAnimation.setDuration(TRANSITION_DURATION_MS);
+        translateAnimation.setDuration(PIE_DURATION_MS);
         animationSet.addAnimation(translateAnimation);
+        finishTransition(animationSet);
         return animationSet;
     }
 
@@ -387,14 +400,15 @@ public class AnimationUtils {
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, -0.019999981f);
-        translateAnimation.setDuration(TRANSITION_DURATION_MS);
+                Animation.RELATIVE_TO_SELF, -0.02f);
+        translateAnimation.setDuration(PIE_DURATION_MS);
         translateAnimation.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(translateAnimation);
         AlphaAnimation alphaAnimation = new AlphaAnimation(1.0f, 0.9f);
-        alphaAnimation.setDuration(117L);
+        alphaAnimation.setDuration(120L);
         alphaAnimation.setInterpolator(new LinearInterpolator());
         animationSet.addAnimation(alphaAnimation);
+        finishTransition(animationSet);
         return animationSet;
     }
 
@@ -403,15 +417,16 @@ public class AnimationUtils {
         TranslateAnimation translateAnimation = new TranslateAnimation(
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, -0.019999981f,
+                Animation.RELATIVE_TO_SELF, -0.02f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translateAnimation.setDuration(TRANSITION_DURATION_MS);
+        translateAnimation.setDuration(PIE_DURATION_MS);
         translateAnimation.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(translateAnimation);
         AlphaAnimation alphaAnimation = new AlphaAnimation(0.9f, 1.0f);
-        alphaAnimation.setDuration(TRANSITION_DURATION_MS);
+        alphaAnimation.setDuration(PIE_DURATION_MS);
         alphaAnimation.setInterpolator(activityCloseDim());
         animationSet.addAnimation(alphaAnimation);
+        finishTransition(animationSet);
         return animationSet;
     }
 
@@ -421,53 +436,124 @@ public class AnimationUtils {
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, 1f);
-        translateAnimation.setDuration(TRANSITION_DURATION_MS);
+                Animation.RELATIVE_TO_SELF, 1.0f);
+        translateAnimation.setDuration(PIE_DURATION_MS);
         translateAnimation.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(translateAnimation);
         ClipRectAnimationF clipRectAnimationF = new ClipRectAnimationF(
                 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.959f, 1.0f, 1.0f);
-        clipRectAnimationF.setDuration(TRANSITION_DURATION_MS);
+        clipRectAnimationF.setDuration(PIE_DURATION_MS);
         clipRectAnimationF.setInterpolator(fastOutExtraSlowIn());
         animationSet.addAnimation(clipRectAnimationF);
+        finishTransition(animationSet);
         return animationSet;
     }
 
-    // --- Style 2: Pie + scale on open enter ---
-    private static Animation createPieScaleOpenEnterAnim() {
+    // --- Style 2: Scale & slide (Y translate + scale from bottom; distinct from Pie and Zoom) ---
+    private static Animation createScaleSlideOpenEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         animationSet.setZAdjustment(Animation.ZORDER_TOP);
-        TranslateAnimation translateAnimation = new TranslateAnimation(
+        TranslateAnimation translate = new TranslateAnimation(
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, 1f,
+                Animation.RELATIVE_TO_SELF, 0.35f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translateAnimation.setInterpolator(fastOutSlowIn());
-        translateAnimation.setDuration(TRANSITION_DURATION_MS);
-        animationSet.addAnimation(translateAnimation);
-        ScaleAnimation scaleAnimation = new ScaleAnimation(
-                0f, 1f, 0f, 1f,
+        translate.setDuration(SCALE_DURATION_MS);
+        translate.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(translate);
+        // Pivot at bottom-center so it "grows up" while sliding — not a center zoom.
+        ScaleAnimation scale = new ScaleAnimation(
+                0.88f, 1.0f, 0.88f, 1.0f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
-                Animation.RELATIVE_TO_SELF, 0.5f);
-        scaleAnimation.setDuration(TRANSITION_DURATION_MS);
-        scaleAnimation.setInterpolator(fastOutSlowIn());
-        animationSet.addAnimation(scaleAnimation);
+                Animation.RELATIVE_TO_SELF, 1.0f);
+        scale.setDuration(SCALE_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
+        alpha.setDuration(SCALE_DURATION_MS / 2);
+        alpha.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
-    private static Animation createPieScaleOpenExitAnim() {
-        return createPieOpenExitAnim();
+    private static Animation createScaleSlideOpenExitAnim() {
+        AnimationSet animationSet = new AnimationSet(false);
+        TranslateAnimation translate = new TranslateAnimation(
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, -0.06f);
+        translate.setDuration(SCALE_DURATION_MS);
+        translate.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(translate);
+        ScaleAnimation scale = new ScaleAnimation(
+                1.0f, 0.94f, 1.0f, 0.94f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(SCALE_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.75f);
+        alpha.setDuration(SCALE_DURATION_MS);
+        alpha.setInterpolator(activityCloseDim());
+        animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
+        return animationSet;
     }
 
-    private static Animation createPieScaleCloseEnterAnim() {
-        return createPieCloseEnterAnim();
+    private static Animation createScaleSlideCloseEnterAnim() {
+        AnimationSet animationSet = new AnimationSet(false);
+        TranslateAnimation translate = new TranslateAnimation(
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, -0.06f,
+                Animation.RELATIVE_TO_SELF, 0.0f);
+        translate.setDuration(SCALE_DURATION_MS);
+        translate.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(translate);
+        ScaleAnimation scale = new ScaleAnimation(
+                0.94f, 1.0f, 0.94f, 1.0f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(SCALE_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(0.75f, 1.0f);
+        alpha.setDuration(SCALE_DURATION_MS);
+        alpha.setInterpolator(activityCloseDim());
+        animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
+        return animationSet;
     }
 
-    private static Animation createPieScaleCloseExitAnim() {
-        return createPieCloseExitAnim();
+    private static Animation createScaleSlideCloseExitAnim() {
+        AnimationSet animationSet = new AnimationSet(false);
+        animationSet.setZAdjustment(Animation.ZORDER_TOP);
+        TranslateAnimation translate = new TranslateAnimation(
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.0f,
+                Animation.RELATIVE_TO_SELF, 0.35f);
+        translate.setDuration(SCALE_DURATION_MS);
+        translate.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(translate);
+        ScaleAnimation scale = new ScaleAnimation(
+                1.0f, 0.88f, 1.0f, 0.88f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 1.0f);
+        scale.setDuration(SCALE_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
+        alpha.setDuration(SCALE_DURATION_MS);
+        alpha.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
+        return animationSet;
     }
 
-    // --- Style 3: iOS horizontal slide ---
+    // --- Style 3: iOS horizontal push (X only, parallax underlay) ---
     private static Animation createIosSlideOpenEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         animationSet.setZAdjustment(Animation.ZORDER_TOP);
@@ -476,9 +562,10 @@ public class AnimationUtils {
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translate.setDuration(FADE_DURATION_MS);
-        translate.setInterpolator(fastOutSlowIn());
+        translate.setDuration(IOS_DURATION_MS);
+        translate.setInterpolator(iosEase());
         animationSet.addAnimation(translate);
+        finishTransition(animationSet);
         return animationSet;
     }
 
@@ -486,219 +573,287 @@ public class AnimationUtils {
         AnimationSet animationSet = new AnimationSet(false);
         TranslateAnimation translate = new TranslateAnimation(
                 Animation.RELATIVE_TO_SELF, 0.0f,
-                Animation.RELATIVE_TO_SELF, -0.3f,
+                Animation.RELATIVE_TO_SELF, -0.28f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translate.setDuration(FADE_DURATION_MS);
-        translate.setInterpolator(fastOutSlowIn());
+        translate.setDuration(IOS_DURATION_MS);
+        translate.setInterpolator(iosEase());
         animationSet.addAnimation(translate);
-        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.85f);
-        alpha.setDuration(FADE_DURATION_MS);
+        ScaleAnimation scale = new ScaleAnimation(
+                1.0f, 0.96f, 1.0f, 0.96f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(IOS_DURATION_MS);
+        scale.setInterpolator(iosEase());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.82f);
+        alpha.setDuration(IOS_DURATION_MS);
         alpha.setInterpolator(activityCloseDim());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createIosSlideCloseEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         TranslateAnimation translate = new TranslateAnimation(
-                Animation.RELATIVE_TO_SELF, -0.3f,
+                Animation.RELATIVE_TO_SELF, -0.28f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translate.setDuration(FADE_DURATION_MS);
-        translate.setInterpolator(fastOutSlowIn());
+        translate.setDuration(IOS_DURATION_MS);
+        translate.setInterpolator(iosEase());
         animationSet.addAnimation(translate);
-        AlphaAnimation alpha = new AlphaAnimation(0.85f, 1.0f);
-        alpha.setDuration(FADE_DURATION_MS);
+        ScaleAnimation scale = new ScaleAnimation(
+                0.96f, 1.0f, 0.96f, 1.0f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(IOS_DURATION_MS);
+        scale.setInterpolator(iosEase());
+        animationSet.addAnimation(scale);
+        AlphaAnimation alpha = new AlphaAnimation(0.82f, 1.0f);
+        alpha.setDuration(IOS_DURATION_MS);
         alpha.setInterpolator(activityCloseDim());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createIosSlideCloseExitAnim() {
         AnimationSet animationSet = new AnimationSet(false);
+        animationSet.setZAdjustment(Animation.ZORDER_TOP);
         TranslateAnimation translate = new TranslateAnimation(
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 1.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f,
                 Animation.RELATIVE_TO_SELF, 0.0f);
-        translate.setDuration(FADE_DURATION_MS);
-        translate.setInterpolator(fastOutSlowIn());
+        translate.setDuration(IOS_DURATION_MS);
+        translate.setInterpolator(iosEase());
         animationSet.addAnimation(translate);
+        finishTransition(animationSet);
         return animationSet;
     }
 
-    // --- Style 4: Fade ---
+    // --- Style 4: Fade (alpha only — no translate/scale) ---
     private static Animation createFadeOpenEnterAnim() {
         AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
         alpha.setDuration(FADE_DURATION_MS);
         alpha.setInterpolator(fastOutSlowIn());
+        finishTransition(alpha);
         return alpha;
     }
 
     private static Animation createFadeOpenExitAnim() {
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
         alpha.setDuration(FADE_DURATION_MS);
-        alpha.setInterpolator(fastOutSlowIn());
+        alpha.setStartOffset(40L);
+        alpha.setInterpolator(activityCloseDim());
+        finishTransition(alpha);
         return alpha;
     }
 
     private static Animation createFadeCloseEnterAnim() {
         AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
         alpha.setDuration(FADE_DURATION_MS);
+        alpha.setStartOffset(40L);
         alpha.setInterpolator(fastOutSlowIn());
+        finishTransition(alpha);
         return alpha;
     }
 
     private static Animation createFadeCloseExitAnim() {
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
         alpha.setDuration(FADE_DURATION_MS);
-        alpha.setInterpolator(fastOutSlowIn());
+        alpha.setInterpolator(activityCloseDim());
+        finishTransition(alpha);
         return alpha;
     }
 
-    // --- Style 5: Zoom (One UI–like) ---
+    // --- Style 5: Zoom (center scale + alpha, no translate — distinct from Scale & slide) ---
     private static Animation createZoomOpenEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         animationSet.setZAdjustment(Animation.ZORDER_TOP);
         ScaleAnimation scale = new ScaleAnimation(
-                0.85f, 1.0f, 0.85f, 1.0f,
+                0.78f, 1.0f, 0.78f, 1.0f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        scale.setDuration(FADE_DURATION_MS);
+        scale.setDuration(ZOOM_DURATION_MS);
         scale.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
-        alpha.setDuration(FADE_DURATION_MS);
+        alpha.setDuration(ZOOM_DURATION_MS * 2 / 3);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createZoomOpenExitAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         ScaleAnimation scale = new ScaleAnimation(
-                1.0f, 0.95f, 1.0f, 0.95f,
+                1.0f, 1.08f, 1.0f, 1.08f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        scale.setDuration(FADE_DURATION_MS);
+        scale.setDuration(ZOOM_DURATION_MS);
         scale.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(scale);
-        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.7f);
-        alpha.setDuration(FADE_DURATION_MS);
+        AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
+        alpha.setDuration(ZOOM_DURATION_MS);
         alpha.setInterpolator(activityCloseDim());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createZoomCloseEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         ScaleAnimation scale = new ScaleAnimation(
-                0.95f, 1.0f, 0.95f, 1.0f,
+                1.08f, 1.0f, 1.08f, 1.0f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        scale.setDuration(FADE_DURATION_MS);
+        scale.setDuration(ZOOM_DURATION_MS);
         scale.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(scale);
-        AlphaAnimation alpha = new AlphaAnimation(0.7f, 1.0f);
-        alpha.setDuration(FADE_DURATION_MS);
+        AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
+        alpha.setDuration(ZOOM_DURATION_MS);
         alpha.setInterpolator(activityCloseDim());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createZoomCloseExitAnim() {
         AnimationSet animationSet = new AnimationSet(false);
+        animationSet.setZAdjustment(Animation.ZORDER_TOP);
         ScaleAnimation scale = new ScaleAnimation(
-                1.0f, 0.85f, 1.0f, 0.85f,
+                1.0f, 0.78f, 1.0f, 0.78f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        scale.setDuration(FADE_DURATION_MS);
+        scale.setDuration(ZOOM_DURATION_MS);
         scale.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
-        alpha.setDuration(FADE_DURATION_MS);
+        alpha.setDuration(ZOOM_DURATION_MS * 2 / 3);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
-    // --- Style 6: Instant ---
+    // --- Style 6: Instant (zero-duration no-op) ---
     private static Animation createInstantAnim() {
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 1.0f);
         alpha.setDuration(INSTANT_DURATION_MS);
+        finishTransition(alpha);
         return alpha;
     }
 
-    // --- Style 7: Legacy rotate + fade ---
+    // --- Style 7: Legacy rotate + slight scale + fade ---
     private static Animation createLegacyOpenEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         animationSet.setZAdjustment(Animation.ZORDER_TOP);
         RotateAnimation rotate = new RotateAnimation(
-                -8f, 0f,
+                -12f, 0f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        rotate.setDuration(TRANSITION_DURATION_MS);
+        rotate.setDuration(LEGACY_DURATION_MS);
         rotate.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(rotate);
+        ScaleAnimation scale = new ScaleAnimation(
+                0.92f, 1.0f, 0.92f, 1.0f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(LEGACY_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
-        alpha.setDuration(TRANSITION_DURATION_MS);
+        alpha.setDuration(LEGACY_DURATION_MS);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createLegacyOpenExitAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         RotateAnimation rotate = new RotateAnimation(
-                0f, 4f,
+                0f, 6f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        rotate.setDuration(TRANSITION_DURATION_MS);
+        rotate.setDuration(LEGACY_DURATION_MS);
         rotate.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(rotate);
+        ScaleAnimation scale = new ScaleAnimation(
+                1.0f, 0.94f, 1.0f, 0.94f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(LEGACY_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
-        alpha.setDuration(TRANSITION_DURATION_MS);
+        alpha.setDuration(LEGACY_DURATION_MS);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createLegacyCloseEnterAnim() {
         AnimationSet animationSet = new AnimationSet(false);
         RotateAnimation rotate = new RotateAnimation(
-                4f, 0f,
+                6f, 0f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        rotate.setDuration(TRANSITION_DURATION_MS);
+        rotate.setDuration(LEGACY_DURATION_MS);
         rotate.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(rotate);
+        ScaleAnimation scale = new ScaleAnimation(
+                0.94f, 1.0f, 0.94f, 1.0f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(LEGACY_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(0.0f, 1.0f);
-        alpha.setDuration(TRANSITION_DURATION_MS);
+        alpha.setDuration(LEGACY_DURATION_MS);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Animation createLegacyCloseExitAnim() {
         AnimationSet animationSet = new AnimationSet(false);
+        animationSet.setZAdjustment(Animation.ZORDER_TOP);
         RotateAnimation rotate = new RotateAnimation(
-                0f, 8f,
+                0f, 12f,
                 Animation.RELATIVE_TO_SELF, 0.5f,
                 Animation.RELATIVE_TO_SELF, 0.5f);
-        rotate.setDuration(TRANSITION_DURATION_MS);
+        rotate.setDuration(LEGACY_DURATION_MS);
         rotate.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(rotate);
+        ScaleAnimation scale = new ScaleAnimation(
+                1.0f, 0.92f, 1.0f, 0.92f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f);
+        scale.setDuration(LEGACY_DURATION_MS);
+        scale.setInterpolator(fastOutSlowIn());
+        animationSet.addAnimation(scale);
         AlphaAnimation alpha = new AlphaAnimation(1.0f, 0.0f);
-        alpha.setDuration(TRANSITION_DURATION_MS);
+        alpha.setDuration(LEGACY_DURATION_MS);
         alpha.setInterpolator(fastOutSlowIn());
         animationSet.addAnimation(alpha);
+        finishTransition(animationSet);
         return animationSet;
     }
 
     private static Interpolator fastOutSlowIn() {
-        return new PathInterpolator(0.4F, 0.0F, 0.2F, 1.0F);
+        return new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f);
+    }
+
+    /** iOS-like ease curve for horizontal push transitions. */
+    private static Interpolator iosEase() {
+        return new PathInterpolator(0.32f, 0.72f, 0.0f, 1.0f);
     }
 
     private static Interpolator activityCloseDim() {
@@ -706,7 +861,8 @@ public class AnimationUtils {
     }
 
     private static Interpolator fastOutExtraSlowIn() {
-        return new PathInterpolator(PathParser.createPathFromPathData("M 0,0 C 0.05, 0, 0.133333, 0.06, 0.166666, 0.4 C 0.208333, 0.82, 0.25, 1, 1, 1"));
+        return new PathInterpolator(PathParser.createPathFromPathData(
+                "M 0,0 C 0.05, 0, 0.133333, 0.06, 0.166666, 0.4 C 0.208333, 0.82, 0.25, 1, 1, 1"));
     }
 
     private static Animation loadAnimationFromXml(Context context, int id) {
