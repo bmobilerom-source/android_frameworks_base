@@ -16,8 +16,9 @@
 package com.android.systemui.qs;
 
 import android.content.Intent;
-import android.provider.Settings;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -57,6 +58,7 @@ import com.android.systemui.Dependency;
 import com.android.systemui.res.R;
 import com.android.systemui.animation.view.LaunchableImageView;
 import com.android.systemui.util.ActivityLauncherUtils;
+import com.android.systemui.util.MediaSessionSelector;
 import com.android.systemui.media.dialog.MediaOutputDialog;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
@@ -80,7 +82,8 @@ public class QsControlsView extends FrameLayout {
     private final static String PERSONALIZATIONS_ACTIVITY = "com.android.settings.Settings$PersonalizationsActivity";
 
     private List<View> mControlTiles = new ArrayList<>();
-    private List<View> mMediaPlayerViews = new ArrayList<>();
+    private List<View> mMediaControlViews = new ArrayList<>();
+    private List<View> mMediaTextViews = new ArrayList<>();
     private List<View> mWidgetViews = new ArrayList<>();
     private List<Runnable> metadataCheckRunnables = new ArrayList<>();
 
@@ -109,6 +112,7 @@ public class QsControlsView extends FrameLayout {
     private Context mContext;
 
     private TextView mMediaTitle, mMediaArtist;
+    private View mMediaTitleContainer;
     private ImageView mMediaPrevBtn, mMediaPlayBtn, mMediaNextBtn, mMediaAlbumArtBg, mPlayerIcon;
     
     private MediaController mController;
@@ -120,6 +124,7 @@ public class QsControlsView extends FrameLayout {
     
     private Handler mHandler;
     private Runnable mMediaUpdater;
+    private boolean mMediaPollingStarted = false;
 
     public QsControlsView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -173,8 +178,11 @@ public class QsControlsView extends FrameLayout {
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         if (visibility == View.VISIBLE && isAttachedToWindow()) {
+            startMediaPolling();
             updateMediaController();
             updateResources();
+        } else if (visibility != View.VISIBLE) {
+            stopMediaPolling();
         }
     }
 
@@ -199,6 +207,7 @@ public class QsControlsView extends FrameLayout {
         mMediaAlbumArtBg = mMediaLayout.findViewById(R.id.media_art_bg);
         mMediaAlbumArtBg.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         mMediaTitle = mMediaLayout.findViewById(R.id.media_title);
+        mMediaTitleContainer = mMediaLayout.findViewById(R.id.media_title_container);
         mMediaArtist = mMediaLayout.findViewById(R.id.artist_name);
         mMediaPrevBtn = mMediaLayout.findViewById(R.id.previous_button);
         mMediaPlayBtn = mMediaLayout.findViewById(R.id.play_button);
@@ -212,8 +221,8 @@ public class QsControlsView extends FrameLayout {
         mWidgetsPageIndicator = mWidgetsLayout.findViewById(R.id.widgets_page_indicator);
         collectViews(mControlTiles, mVoiceAssist, mSettingsButton, mRunningServiceButton, 
             mInterfaceButton, (View) mTorch, mClockTimer, mCalculator, mCamera);
-        collectViews(mMediaPlayerViews, mMediaPrevBtn, mMediaPlayBtn, mMediaNextBtn, 
-                mMediaAlbumArtBg, mPlayerIcon, mMediaTitle, mMediaArtist);
+        collectViews(mMediaControlViews, mMediaPrevBtn, mMediaPlayBtn, mMediaNextBtn);
+        collectViews(mMediaTextViews, mMediaTitle, mMediaArtist, mPlayerIcon);
         collectViews(mWidgetViews, mMediaLayout, mAccessLayout, mWidgetsLayout);
         setupViewPager();
 	mHandler = new Handler();
@@ -236,12 +245,35 @@ public class QsControlsView extends FrameLayout {
         setClickListeners();
         updateResources();
         mFlashlightController.addCallback(mFlashlightCallback);
+        startMediaPolling();
     }
     
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mFlashlightController.removeCallback(mFlashlightCallback);
+        stopMediaPolling();
+        if (mController != null) {
+            mController.unregisterCallback(mMediaCallback);
+            mController = null;
+        }
+    }
+
+    private void startMediaPolling() {
+        if (mHandler == null || mMediaUpdater == null || mMediaPollingStarted) {
+            return;
+        }
+        mMediaPollingStarted = true;
+        mHandler.removeCallbacks(mMediaUpdater);
+        mHandler.post(mMediaUpdater);
+    }
+
+    private void stopMediaPolling() {
+        if (mHandler == null || mMediaUpdater == null) {
+            return;
+        }
+        mMediaPollingStarted = false;
+        mHandler.removeCallbacks(mMediaUpdater);
     }
 
     private void launchActivitySafely(Runnable action) {
@@ -280,9 +312,9 @@ public class QsControlsView extends FrameLayout {
         mMediaPlayBtn.setOnClickListener(view -> performMediaAction(MediaAction.TOGGLE_PLAYBACK));
         mMediaPrevBtn.setOnClickListener(view -> performMediaAction(MediaAction.PLAY_PREVIOUS));
         mMediaNextBtn.setOnClickListener(view -> performMediaAction(MediaAction.PLAY_NEXT));
-        mMediaAlbumArtBg.setOnClickListener(view -> launchActivitySafely(() -> 
+        mMediaTitleContainer.setOnClickListener(view -> launchActivitySafely(() ->
             mActivityLauncherUtils.launchMediaPlayerApp()));
-        ((LaunchableImageView) mMediaAlbumArtBg).setOnLongClickListener(view -> {
+        mMediaTitleContainer.setOnLongClickListener(view -> {
             showMediaOutputDialog();
             return true;
         });
@@ -301,59 +333,52 @@ public class QsControlsView extends FrameLayout {
     
     private void updateMediaController() {
         MediaController localController = getActiveLocalMediaController();
-        if (localController != null && !mNotifManager.sameSessions(mController, localController)) {
+        if (localController == null) {
             if (mController != null) {
                 mController.unregisterCallback(mMediaCallback);
                 mController = null;
             }
+            mMediaMetadata = null;
+            updateMediaPlaybackState();
+            return;
+        }
+        if (!mNotifManager.sameSessions(mController, localController)) {
+            if (mController != null) {
+                mController.unregisterCallback(mMediaCallback);
+            }
             mController = localController;
             mController.registerCallback(mMediaCallback);
         }
-        mMediaMetadata = isMediaControllerAvailable() ? mController.getMetadata() : null;
+        mMediaMetadata = mController.getMetadata();
+        saveLastMediaPackageName();
         updateMediaPlaybackState();
+    }
+
+    private void saveLastMediaPackageName() {
+        if (!isMediaControllerAvailable()) {
+            return;
+        }
+        final String packageName = mController.getPackageName();
+        if (TextUtils.isEmpty(packageName)) {
+            return;
+        }
+        Settings.System.putString(
+                mContext.getContentResolver(),
+                "media_session_last_package_name",
+                packageName);
     }
 
     private MediaController getActiveLocalMediaController() {
         MediaSessionManager mediaSessionManager =
                 mContext.getSystemService(MediaSessionManager.class);
-        MediaController localController = null;
-        final List<String> remoteMediaSessionLists = new ArrayList<>();
-        for (MediaController controller : mediaSessionManager.getActiveSessions(null)) {
-            final MediaController.PlaybackInfo pi = controller.getPlaybackInfo();
-            if (pi == null) {
-                continue;
-            }
-            final PlaybackState playbackState = controller.getPlaybackState();
-            if (playbackState == null) {
-                continue;
-            }
-            if (playbackState.getState() != PlaybackState.STATE_PLAYING) {
-                continue;
-            }
-            if (pi.getPlaybackType() == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
-                if (localController != null
-                        && TextUtils.equals(
-                                localController.getPackageName(), controller.getPackageName())) {
-                    localController = null;
-                }
-                if (!remoteMediaSessionLists.contains(controller.getPackageName())) {
-                    remoteMediaSessionLists.add(controller.getPackageName());
-                }
-                continue;
-            }
-            if (pi.getPlaybackType() == MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL) {
-                if (localController == null
-                        && !remoteMediaSessionLists.contains(controller.getPackageName())) {
-                    localController = controller;
-                }
-            }
-        }
-        return localController;
+        final String preferredPackage = MediaSessionSelector.getPreferredPackage(mContext);
+        return MediaSessionSelector.selectBestController(
+                mediaSessionManager.getActiveSessions(null),
+                preferredPackage);
     }
 
     private boolean isMediaControllerAvailable() {
-        final MediaController mediaController = getActiveLocalMediaController();
-        return mediaController != null && !TextUtils.isEmpty(mediaController.getPackageName());
+        return mController != null && !TextUtils.isEmpty(mController.getPackageName());
     }
 
     private void updateMediaPlaybackState() {
@@ -364,39 +389,111 @@ public class QsControlsView extends FrameLayout {
     }
 
     private void updateMediaMetadata() {
-        Bitmap albumArt = mMediaMetadata == null ? null : mMediaMetadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        Bitmap albumArt = getMetadataArtwork(mMediaMetadata);
         if (albumArt != null) {
             new ProcessArtworkTask().execute(albumArt);
-        } else {
+        } else if (mMediaAlbumArtBg != null) {
             mMediaAlbumArtBg.setImageBitmap(null);
         }
         updateMediaViews();
     }
+
+    private Bitmap getMetadataArtwork(MediaMetadata metadata) {
+        if (metadata == null) {
+            return null;
+        }
+        Bitmap albumArt = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if (albumArt != null) {
+            return albumArt;
+        }
+        albumArt = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if (albumArt != null) {
+            return albumArt;
+        }
+        return metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+    }
     
     private boolean isMediaPlaying() {
-        return isMediaControllerAvailable() 
-            && PlaybackState.STATE_PLAYING == mNotifManager.getMediaControllerPlaybackState(mController);
+        if (!isMediaControllerAvailable()) {
+            return false;
+        }
+        final PlaybackState state = mController.getPlaybackState();
+        return state != null
+                && MediaSessionSelector.isPlayingState(state.getState());
     }
 
     private void updateMediaViews() {
-        if (!isMediaPlaying()) {
+        if (!isMediaControllerAvailable()) {
             clearMediaMetadata();
+            mMediaTitle.setText(mContext.getString(R.string.no_media_playing));
+            mMediaArtist.setText("");
+            if (mPlayerIcon != null) {
+                mPlayerIcon.setImageIcon(null);
+            }
+            for (View view : mMediaControlViews) {
+                view.setVisibility(View.GONE);
+            }
+            return;
         }
         if (mMediaPlayBtn != null) {
-            mMediaPlayBtn.setImageResource(isMediaPlaying() ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+            mMediaPlayBtn.setImageResource(isMediaPlaying()
+                    ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+            mMediaPlayBtn.setImageTintList(ColorStateList.valueOf(Color.WHITE));
         }
-        CharSequence title = mMediaMetadata == null ? null : mMediaMetadata.getText(MediaMetadata.METADATA_KEY_TITLE);
-        CharSequence artist = mMediaMetadata == null ? null : mMediaMetadata.getText(MediaMetadata.METADATA_KEY_ARTIST);
+        if (mMediaPrevBtn != null) {
+            mMediaPrevBtn.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+        }
+        if (mMediaNextBtn != null) {
+            mMediaNextBtn.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+        }
+        CharSequence title = mMediaMetadata == null
+                ? null : mMediaMetadata.getText(MediaMetadata.METADATA_KEY_TITLE);
+        CharSequence artist = mMediaMetadata == null
+                ? null : mMediaMetadata.getText(MediaMetadata.METADATA_KEY_ARTIST);
+        if (TextUtils.isEmpty(artist) && mMediaMetadata != null) {
+            artist = mMediaMetadata.getText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        }
         mMediaTitle.setText(title != null ? title : mContext.getString(R.string.no_media_playing));
         mMediaArtist.setText(artist != null ? artist : "");
-        mPlayerIcon.setImageIcon(mNotifManager == null ? null : mNotifManager.getMediaIcon());
-        final int mediaItemColor = getMediaItemColor();
-        for (View view : mMediaPlayerViews) {
+        if (mPlayerIcon != null) {
+            mPlayerIcon.setImageIcon(getMediaPlayerIcon());
+        }
+        final int textColor = Color.WHITE;
+        final int secondaryTextColor = 0xE6FFFFFF;
+        for (View view : mMediaTextViews) {
             if (view instanceof TextView) {
-                ((TextView) view).setTextColor(mediaItemColor);
+                ((TextView) view).setTextColor(
+                        view == mMediaArtist ? secondaryTextColor : textColor);
             } else if (view instanceof ImageView) {
-                ((ImageView) view).setImageTintList(ColorStateList.valueOf(mediaItemColor));
+                ((ImageView) view).setImageTintList(null);
             }
+        }
+        for (View view : mMediaControlViews) {
+            view.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private Icon getMediaPlayerIcon() {
+        if (mNotifManager != null) {
+            Icon mediaIcon = mNotifManager.getMediaIcon();
+            if (mediaIcon != null) {
+                return mediaIcon;
+            }
+        }
+        String packageName = isMediaControllerAvailable()
+                ? mController.getPackageName()
+                : mActivityLauncherUtils.getDefaultMusicPlayerPackage();
+        if (TextUtils.isEmpty(packageName)) {
+            packageName = mActivityLauncherUtils.getInstalledMusicApp();
+        }
+        if (TextUtils.isEmpty(packageName)) {
+            return null;
+        }
+        try {
+            return Icon.createWithResource(packageName,
+                    mContext.getPackageManager().getApplicationInfo(packageName, 0).icon);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
         }
     }
 
@@ -548,7 +645,7 @@ public class QsControlsView extends FrameLayout {
     }
     
     private int getMediaItemColor() {
-        return isMediaPlaying() ? Color.WHITE : mTintColor;
+        return isMediaControllerAvailable() ? Color.WHITE : mTintColor;
     }
 
     private final View.OnClickListener mSettingsOnClickListener = new View.OnClickListener() {
@@ -622,22 +719,17 @@ public class QsControlsView extends FrameLayout {
     
     private void toggleMediaPlaybackState() {
         if (isMediaPlaying()) {
-            mHandler.removeCallbacks(mMediaUpdater);
             dispatchMediaKeyWithWakeLockToMediaSession(KeyEvent.KEYCODE_MEDIA_PAUSE);
-            updateMediaController();
-            if (mMediaPlayBtn != null) {
-                mMediaPlayBtn.setImageResource(R.drawable.ic_media_play);
-            }
         } else {
-            mMediaUpdater.run();
             dispatchMediaKeyWithWakeLockToMediaSession(KeyEvent.KEYCODE_MEDIA_PLAY);
-            if (mMediaPlayBtn != null) {
-                mMediaPlayBtn.setImageResource(R.drawable.ic_media_pause);
-            }
         }
+        updateMediaController();
     }
     
     private void dispatchMediaKeyWithWakeLockToMediaSession(final int keycode) {
+        if (dispatchTransportKey(keycode)) {
+            return;
+        }
         final MediaSessionLegacyHelper helper = MediaSessionLegacyHelper.getHelper(mContext);
         if (helper == null) {
             return;
@@ -647,6 +739,36 @@ public class QsControlsView extends FrameLayout {
         helper.sendMediaButtonEvent(event, true);
         event = KeyEvent.changeAction(event, KeyEvent.ACTION_UP);
         helper.sendMediaButtonEvent(event, true);
+    }
+
+    private boolean dispatchTransportKey(int keycode) {
+        if (!isMediaControllerAvailable()) {
+            return false;
+        }
+        MediaController.TransportControls transportControls = mController.getTransportControls();
+        switch (keycode) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                transportControls.play();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                transportControls.pause();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                if (isMediaPlaying()) {
+                    transportControls.pause();
+                } else {
+                    transportControls.play();
+                }
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                transportControls.skipToNext();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                transportControls.skipToPrevious();
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void showMediaOutputDialog() {

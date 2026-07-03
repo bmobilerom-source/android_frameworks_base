@@ -112,34 +112,11 @@ class MediaSessionManagerHelper private constructor(private val context: Context
     }
 
     private suspend fun fetchActiveController(): MediaController? = withContext(Dispatchers.IO) {
-        var localController: MediaController? = null
-        var firstAvailableController: MediaController? = null
-        val remoteSessions = mutableSetOf<String>()
-
-        mediaSessionManager.getActiveSessions(null)
-            .filter { controller ->
-                controller.playbackState?.state == PlaybackState.STATE_PLAYING &&
-                controller.playbackInfo != null
-            }
-            .forEach { controller ->
-                firstAvailableController = firstAvailableController ?: controller
-
-                when (controller.playbackInfo?.playbackType) {
-                    MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE -> {
-                        remoteSessions.add(controller.packageName)
-                        if (localController?.packageName == controller.packageName) {
-                            localController = null
-                        }
-                    }
-                    MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL -> {
-                        if (!remoteSessions.contains(controller.packageName)) {
-                            localController = localController ?: controller
-                        }
-                    }
-                }
-            }
-
-        localController ?: firstAvailableController
+        val preferredPackage = MediaSessionSelector.getPreferredPackage(context)
+        MediaSessionSelector.selectBestController(
+            mediaSessionManager.getActiveSessions(null),
+            preferredPackage
+        )
     }
 
     private suspend fun updateMediaColors() = withContext(Dispatchers.Default) {
@@ -244,7 +221,9 @@ class MediaSessionManagerHelper private constructor(private val context: Context
 
     fun isMediaControllerAvailable() = activeController?.packageName?.isNotEmpty() ?: false
 
-    fun isMediaPlaying() = playbackState.value?.state == PlaybackState.STATE_PLAYING
+    fun isMediaPlaying() = MediaSessionSelector.isPlayingState(
+        playbackState.value?.state ?: PlaybackState.STATE_NONE
+    )
 
     fun getMediaControllerPlaybackState(): PlaybackState? {
         return activeController?.playbackState ?: null
@@ -257,6 +236,9 @@ class MediaSessionManagerHelper private constructor(private val context: Context
     }
 
     private fun dispatchMediaKeyWithWakeLockToMediaSession(keycode: Int) {
+        if (dispatchTransportKey(keycode)) {
+            return
+        }
         val helper = MediaSessionLegacyHelper.getHelper(context) ?: return
         var event = KeyEvent(
             SystemClock.uptimeMillis(),
@@ -268,6 +250,34 @@ class MediaSessionManagerHelper private constructor(private val context: Context
         helper.sendMediaButtonEvent(event, true)
         event = KeyEvent.changeAction(event, KeyEvent.ACTION_UP)
         helper.sendMediaButtonEvent(event, true)
+    }
+
+    private fun dispatchTransportKey(keycode: Int): Boolean {
+        val controller = activeController ?: return false
+        val transportControls = controller.transportControls
+        return when (keycode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                transportControls.play()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                transportControls.pause()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (isMediaPlaying()) transportControls.pause() else transportControls.play()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                transportControls.skipToNext()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                transportControls.skipToPrevious()
+                true
+            }
+            else -> false
+        }
     }
 
     fun prevSong() {

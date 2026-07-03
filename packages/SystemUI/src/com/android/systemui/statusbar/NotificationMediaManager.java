@@ -30,7 +30,10 @@ import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.service.notification.NotificationStats;
 import android.service.notification.StatusBarNotification;
+import android.text.TextUtils;
 import android.util.Log;
+
+import com.android.systemui.util.MediaSessionSelector;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -337,27 +340,37 @@ public class NotificationMediaManager implements Dumpable {
      * TODO(b/273443374) check this method
      */
     void findPlayingMediaNotification(@NonNull Collection<NotificationEntry> allNotifications) {
-        // Promote the media notification with a controller in 'playing' state, if any.
         NotificationEntry mediaNotification = null;
         MediaController controller = null;
+        final String preferredPackage = MediaSessionSelector.getPreferredPackage(mContext);
+
         for (NotificationEntry entry : allNotifications) {
-            Notification notif = entry.getSbn().getNotification();
-            if (notif.isMediaNotification()) {
-                final MediaSession.Token token =
-                        entry.getSbn().getNotification().extras.getParcelable(
-                                Notification.EXTRA_MEDIA_SESSION, MediaSession.Token.class);
-                if (token != null) {
-                    MediaController aController = new MediaController(mContext, token);
-                    if (PlaybackState.STATE_PLAYING
-                            == getMediaControllerPlaybackState(aController)) {
-                        if (DEBUG_MEDIA) {
-                            Log.v(TAG, "DEBUG_MEDIA: found mediastyle controller matching "
-                                    + entry.getSbn().getKey());
-                        }
-                        mediaNotification = entry;
-                        controller = aController;
-                        break;
-                    }
+            MediaController candidate = getMediaControllerForEntry(entry);
+            if (candidate == null) {
+                continue;
+            }
+            if (MediaSessionSelector.isPlayingState(
+                    getMediaControllerPlaybackState(candidate))) {
+                if (shouldPreferController(candidate, controller, preferredPackage)) {
+                    mediaNotification = entry;
+                    controller = candidate;
+                }
+            }
+        }
+
+        if (controller == null) {
+            for (NotificationEntry entry : allNotifications) {
+                MediaController candidate = getMediaControllerForEntry(entry);
+                if (candidate == null) {
+                    continue;
+                }
+                final int state = getMediaControllerPlaybackState(candidate);
+                if (!MediaSessionSelector.isActiveMediaState(state)) {
+                    continue;
+                }
+                if (shouldPreferController(candidate, controller, preferredPackage)) {
+                    mediaNotification = entry;
+                    controller = candidate;
                 }
             }
         }
@@ -376,32 +389,83 @@ public class NotificationMediaManager implements Dumpable {
      * TODO(b/273443374) check this method
      */
     void findPlayingMediaNotification(@NonNull List<StatusBarNotification> allNotifications) {
-        // Promote the media notification with a controller in 'playing' state, if any.
         StatusBarNotification statusBarNotification = null;
         MediaController controller = null;
+        final String preferredPackage = MediaSessionSelector.getPreferredPackage(mContext);
+
         for (StatusBarNotification sbn : allNotifications) {
-            Notification notif = sbn.getNotification();
-            if (notif.isMediaNotification()) {
-                final MediaSession.Token token =
-                        sbn.getNotification().extras.getParcelable(
-                                Notification.EXTRA_MEDIA_SESSION, MediaSession.Token.class);
-                if (token != null) {
-                    MediaController aController = new MediaController(mContext, token);
-                    if (PlaybackState.STATE_PLAYING
-                            == getMediaControllerPlaybackState(aController)) {
-                        if (DEBUG_MEDIA) {
-                            Log.v(TAG, "DEBUG_MEDIA: found mediastyle controller matching "
-                                    + sbn.getKey());
-                        }
-                        statusBarNotification = sbn;
-                        controller = aController;
-                        break;
-                    }
+            MediaController candidate = getMediaControllerForNotification(sbn);
+            if (candidate == null) {
+                continue;
+            }
+            if (MediaSessionSelector.isPlayingState(
+                    getMediaControllerPlaybackState(candidate))) {
+                if (shouldPreferController(candidate, controller, preferredPackage)) {
+                    statusBarNotification = sbn;
+                    controller = candidate;
+                }
+            }
+        }
+
+        if (controller == null) {
+            for (StatusBarNotification sbn : allNotifications) {
+                MediaController candidate = getMediaControllerForNotification(sbn);
+                if (candidate == null) {
+                    continue;
+                }
+                final int state = getMediaControllerPlaybackState(candidate);
+                if (!MediaSessionSelector.isActiveMediaState(state)) {
+                    continue;
+                }
+                if (shouldPreferController(candidate, controller, preferredPackage)) {
+                    statusBarNotification = sbn;
+                    controller = candidate;
                 }
             }
         }
 
         setUpControllerAndKey(controller, statusBarNotification);
+    }
+
+    @Nullable
+    private MediaController getMediaControllerForEntry(@NonNull NotificationEntry entry) {
+        return getMediaControllerForNotification(entry.getSbn());
+    }
+
+    @Nullable
+    private MediaController getMediaControllerForNotification(@NonNull StatusBarNotification sbn) {
+        Notification notif = sbn.getNotification();
+        if (!notif.isMediaNotification()) {
+            return null;
+        }
+        final MediaSession.Token token = notif.extras.getParcelable(
+                Notification.EXTRA_MEDIA_SESSION, MediaSession.Token.class);
+        if (token == null) {
+            return null;
+        }
+        return new MediaController(mContext, token);
+    }
+
+    private boolean shouldPreferController(
+            @NonNull MediaController candidate,
+            @Nullable MediaController current,
+            @NonNull String preferredPackage) {
+        if (current == null) {
+            return true;
+        }
+        if (!TextUtils.isEmpty(preferredPackage)) {
+            final boolean candidatePreferred =
+                    TextUtils.equals(candidate.getPackageName(), preferredPackage);
+            final boolean currentPreferred =
+                    TextUtils.equals(current.getPackageName(), preferredPackage);
+            if (candidatePreferred && !currentPreferred) {
+                return true;
+            }
+            if (currentPreferred && !candidatePreferred) {
+                return false;
+            }
+        }
+        return false;
     }
 
     private void setUpControllerAndKey(

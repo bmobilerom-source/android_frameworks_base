@@ -40,7 +40,16 @@ class ActivityLauncherUtils(private val context: Context) {
     private val activityStarter: ActivityStarter? = Dependency.get(ActivityStarter::class.java)
     private val packageManager: PackageManager = context.packageManager
 
+    fun getDefaultMusicPlayerPackage(): String {
+        return MediaSessionSelector.getDefaultMusicPlayerPackage(context)
+    }
+
     fun getInstalledMusicApp(): String {
+        val defaultPackage = getDefaultMusicPlayerPackage()
+        if (defaultPackage.isNotEmpty()
+                && packageManager.getLaunchIntentForPackage(defaultPackage) != null) {
+            return defaultPackage
+        }
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_APP_MUSIC)
         }
@@ -191,7 +200,16 @@ class ActivityLauncherUtils(private val context: Context) {
     }
 
     fun getActiveMediaPackage(): String {
-        return if (getActiveVolumeApp().isEmpty()) getInstalledMusicApp() else getActiveVolumeApp()
+        val activeVolumeApp = getActiveVolumeApp()
+        if (activeVolumeApp.isNotEmpty()) {
+            return activeVolumeApp
+        }
+        val preferredPackage = MediaSessionSelector.getPreferredPackage(context)
+        if (preferredPackage.isNotEmpty()
+                && packageManager.getLaunchIntentForPackage(preferredPackage) != null) {
+            return preferredPackage
+        }
+        return getInstalledMusicApp()
     }
 
     fun startSettingsActivity() {
