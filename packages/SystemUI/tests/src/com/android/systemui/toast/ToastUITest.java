@@ -65,8 +65,11 @@ import com.android.internal.util.IntPair;
 import com.android.systemui.SysuiTestCase;
 import com.android.systemui.dump.DumpManager;
 import com.android.systemui.plugins.PluginManager;
+import com.android.systemui.plugins.ToastPlugin;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.CommandQueue;
+
+import com.bmobile.toast.BmobileToastPlugin;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -111,6 +114,7 @@ public class ToastUITest extends SysuiTestCase {
     @Mock private IAccessibilityManager mAccessibilityManager;
     @Mock private PluginManager mPluginManager;
     @Mock private DumpManager mDumpManager;
+    @Mock private BmobileToastPlugin mBuiltInToastPlugin;
     private final ToastLogger mToastLogger = spy(new ToastLogger(logcatLogBuffer()));
     @Mock private PackageManager mPackageManager;
 
@@ -126,6 +130,8 @@ public class ToastUITest extends SysuiTestCase {
         mContext.addMockSystemService(WindowManager.class, mWindowManager);
         mContextSpy = spy(mContext);
         when(mContextSpy.getPackageManager()).thenReturn(mPackageManager);
+        when(mBuiltInToastPlugin.createToast(any(), any(), anyInt()))
+                .thenReturn(new ToastPlugin.Toast() { });
         doReturn(mContextSpy).when(mContextSpy).createContextAsUser(any(), anyInt());
         doReturn(mContextSpy).when(mContextSpy).createDisplayContext(any());
         mToastUI = new ToastUI(
@@ -135,7 +141,8 @@ public class ToastUITest extends SysuiTestCase {
                 mAccessibilityManager,
                 new ToastFactory(
                         mPluginManager,
-                        mDumpManager),
+                        mDumpManager,
+                        mBuiltInToastPlugin),
                 mToastLogger);
     }
 
