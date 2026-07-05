@@ -445,7 +445,9 @@ public class NotificationManagerService extends SystemService {
     private static final int MESSAGE_RECONSIDER_RANKING = 1000;
     private static final int MESSAGE_RANKING_SORT = 1001;
 
-    static final int LONG_DELAY = TOAST_WINDOW_TIMEOUT - TOAST_WINDOW_ANIM_BUFFER; // 3.5 seconds
+    /** BMobile: keep LENGTH_LONG on screen slightly longer for multi-line setup toasts. */
+    static final int LONG_DELAY =
+            TOAST_WINDOW_TIMEOUT - TOAST_WINDOW_ANIM_BUFFER + 800; // 4.3 seconds
     static final int SHORT_DELAY = 2000; // 2 seconds
 
     // 1 second past the ANR timeout.
