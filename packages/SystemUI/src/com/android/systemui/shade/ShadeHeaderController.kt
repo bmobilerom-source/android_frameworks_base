@@ -605,15 +605,6 @@ constructor(
                     panelIv.alpha = computeHeaderBackgroundAlpha()
                     // Always make visible when we have an image
                     android.util.Log.d("ShadeHeaderController", "Setting panel background image - drawable: $headerImage, alpha: ${panelIv.alpha}, scaleType: ${panelIv.scaleType}")
-                    // #region agent log
-                    try {
-                        val fw = java.io.FileWriter("/media/linuxmain/lineageos/android/lineageos/.cursor/debug.log", true)
-                        fw.write("{\"id\":\"log_" + System.currentTimeMillis() + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"location\":\"ShadeHeaderController.kt:584\",\"message\":\"Setting panel background image\",\"data\":{\"drawableType\":\"" + headerImage.javaClass.simpleName + "\",\"alpha\":" + panelIv.alpha + ",\"scaleType\":\"" + panelIv.scaleType + "\",\"imageViewSize\":\"" + panelIv.width + "x" + panelIv.height + "\"},\"sessionId\":\"debug-session\",\"runId\":\"qs-centering-test\",\"hypothesisId\":\"J\"}\n")
-                        fw.close()
-                    } catch (e: Exception) {
-                        android.util.Log.d("ShadeHeaderController", "Log write failed", e)
-                    }
-                    // #endregion
                     panelIv.visibility = android.view.View.VISIBLE
                     android.util.Log.d("ShadeHeaderController", "Header image applied: ${headerImage.intrinsicWidth}x${headerImage.intrinsicHeight}, alpha=${panelIv.alpha}, visible=${panelIv.visibility}")
                 } else {
