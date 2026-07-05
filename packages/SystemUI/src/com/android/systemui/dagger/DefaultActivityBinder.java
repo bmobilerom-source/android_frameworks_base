@@ -20,6 +20,7 @@ import android.app.Activity;
 
 import com.android.systemui.ForegroundServicesDialog;
 import com.android.systemui.communal.widgets.EditWidgetsActivity;
+import com.android.systemui.applock.AppLockActivity;
 import com.android.systemui.keyguard.WorkLockActivity;
 import com.android.systemui.people.PeopleSpaceActivity;
 import com.android.systemui.people.widget.LaunchConversationActivity;
@@ -65,6 +66,12 @@ public abstract class DefaultActivityBinder {
     @IntoMap
     @ClassKey(WorkLockActivity.class)
     public abstract Activity bindWorkLockActivity(WorkLockActivity activity);
+
+    /** Inject into AppLockActivity. */
+    @Binds
+    @IntoMap
+    @ClassKey(AppLockActivity.class)
+    public abstract Activity bindAppLockActivity(AppLockActivity activity);
 
     /** Inject into BrightnessDialog. */
     @Binds
