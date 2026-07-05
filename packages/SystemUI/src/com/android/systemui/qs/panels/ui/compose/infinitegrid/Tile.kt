@@ -86,6 +86,11 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileUiState
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
+import com.android.systemui.qs.tiles.RingerModeTile
+import com.android.systemui.qs.tiles.SafeAlertModeTile
+import com.android.systemui.qs.tiles.SoundTile
+import com.android.systemui.qs.tileimpl.RingerQSTileViewImpl
+import com.android.systemui.qs.tileimpl.SafeAlertQSTileViewImpl
 import com.android.systemui.qs.panels.ui.viewmodel.toUiState
 import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.qs.ui.compose.borderOnFocus
@@ -126,6 +131,23 @@ fun Tile(
     modifier: Modifier = Modifier,
     detailsViewModel: DetailsViewModel?,
 ) {
+    when (tile.spec.spec) {
+        SafeAlertModeTile.TILE_SPEC ->
+            return ZoneQSTileAndroidView(
+                tile = tile,
+                viewFactory = { SafeAlertQSTileViewImpl(it) },
+                squishiness = squishiness,
+                modifier = modifier,
+            )
+        RingerModeTile.TILE_SPEC, SoundTile.TILE_SPEC ->
+            return ZoneQSTileAndroidView(
+                tile = tile,
+                viewFactory = { RingerQSTileViewImpl(it) },
+                squishiness = squishiness,
+                modifier = modifier,
+            )
+    }
+
     val state: QSTile.State by tile.state.collectAsStateWithLifecycle(tile.currentState)
     val currentBounceableInfo by rememberUpdatedState(bounceableInfo)
     val resources = resources()

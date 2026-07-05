@@ -29,6 +29,7 @@ import com.android.systemui.qs.tiles.PowerShareTile
 import com.android.systemui.qs.tiles.PreferredNetworkTile
 import com.android.systemui.qs.tiles.ProfilesTile
 import com.android.systemui.qs.tiles.ReadingModeTile
+import com.android.systemui.qs.tiles.SafeAlertModeTile
 import com.android.systemui.qs.tiles.SmartPixelsTile
 import com.android.systemui.qs.tiles.SoundTile
 import com.android.systemui.qs.tiles.SyncTile
@@ -122,6 +123,12 @@ interface LineageModule {
     @IntoMap
     @StringKey(ReadingModeTile.TILE_SPEC)
     fun bindReadingModeTile(readingModeTile: ReadingModeTile): QSTileImpl<*>
+
+    /** Inject SafeAlertModeTile into tileMap in QSModule */
+    @Binds
+    @IntoMap
+    @StringKey(SafeAlertModeTile.TILE_SPEC)
+    fun bindSafeAlertModeTile(safeAlertModeTile: SafeAlertModeTile): QSTileImpl<*>
 
  
     /** Inject SmartPixelsTile into tileMap in QSModule */

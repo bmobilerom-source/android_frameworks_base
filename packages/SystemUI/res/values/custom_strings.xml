@@ -31,6 +31,12 @@
 
     <!-- Ringer QS tile -->
     <string name="qs_tile_ringer_mode_label">Ringer mode</string>
+
+    <!-- SafeAlert QS tile -->
+    <string name="qs_tile_safealert_label">SafeAlert</string>
+    <string name="qs_tile_safealert_off">SafeAlert off</string>
+    <string name="qs_tile_safealert_sms">SafeAlert SMS</string>
+    <string name="qs_tile_safealert_full">SafeAlert full</string>
     <!-- System Theme Re-evaluation Toast -->
     <string name="reevaluating_system_theme">Re-evaluating system theme.. Please wait for a few seconds</string>
 
