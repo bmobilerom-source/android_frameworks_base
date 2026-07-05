@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_lock_challenge_title">Enter master password</string>
+    <string name="app_lock_enter_password">Password</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_cancel">Cancel</string>
+    <string name="app_lock_wrong_password">Wrong password</string>
+</resources>

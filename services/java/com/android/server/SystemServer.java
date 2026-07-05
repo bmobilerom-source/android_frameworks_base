@@ -1974,6 +1974,15 @@ public final class SystemServer implements Dumpable {
             }
             t.traceEnd();
 
+            t.traceBegin("StartAppLockService");
+            try {
+                mSystemServiceManager.startService(
+                        com.android.server.applock.AppLockService.Lifecycle.class);
+            } catch (Throwable e) {
+                reportWtf("starting AppLockService", e);
+            }
+            t.traceEnd();
+
             final boolean hasPdb = !SystemProperties.get(PERSISTENT_DATA_BLOCK_PROP).equals("");
             if (hasPdb) {
                 t.traceBegin("StartPersistentDataBlock");

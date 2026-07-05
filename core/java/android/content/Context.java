@@ -6455,6 +6455,11 @@ public abstract class Context {
      */
     @FlaggedApi(android.security.Flags.FLAG_AAPM_API)
     public static final String ADVANCED_PROTECTION_SERVICE = "advanced_protection";
+    /**
+     * Use {@link android.app.applock.AppLockManager} to manage private page lock.
+     * @hide
+     */
+    public static final String APP_LOCK_SERVICE = "app_lock";
 
     /**
      * Use with {@link #getSystemService(String)} to retrieve an
