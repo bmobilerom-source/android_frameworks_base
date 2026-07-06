@@ -4047,6 +4047,13 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
             if (newTask != null) newTask.onAppFocusChanged(true);
         }
 
+        if (newFocus != null && isDefaultDisplay) {
+            final WorkingSpaceService ws = WorkingSpaceService.get();
+            if (ws != null) {
+                ws.onAppFocusChanged(newFocus, newTask);
+            }
+        }
+
         getInputMonitor().setFocusedAppLw(newFocus);
         return true;
     }

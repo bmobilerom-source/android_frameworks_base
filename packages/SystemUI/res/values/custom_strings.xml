@@ -37,6 +37,11 @@
     <string name="qs_tile_safealert_off">SafeAlert off</string>
     <string name="qs_tile_safealert_sms">SafeAlert SMS</string>
     <string name="qs_tile_safealert_full">SafeAlert full</string>
+
+    <!-- Working Space focus mode QS tile -->
+    <string name="qs_tile_workingspace_focus_label">Focus</string>
+    <string name="qs_tile_workingspace_focus_on">Focus mode on</string>
+    <string name="qs_tile_workingspace_focus_off">Focus mode off</string>
     <!-- System Theme Re-evaluation Toast -->
     <string name="reevaluating_system_theme">Re-evaluating system theme.. Please wait for a few seconds</string>
 

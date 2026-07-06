@@ -103,6 +103,7 @@ import com.android.server.SystemService.TargetUser;
 import com.android.server.utils.LazyJniRegistrar;
 import com.android.server.wm.ActivityTaskManagerInternal;
 import com.android.server.wm.CompatScaleProvider;
+import com.android.server.wm.FocusListManager;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -1036,6 +1037,9 @@ public final class GameManagerService extends IGameManagerService.Stub {
     }
 
     private boolean isPackageGame(String packageName, @UserIdInt int userId) {
+        if (FocusListManager.getInstance(mContext).isListed(packageName)) {
+            return true;
+        }
         try {
             final ApplicationInfo applicationInfo = mPackageManager
                     .getApplicationInfoAsUser(packageName, PackageManager.MATCH_ALL, userId);

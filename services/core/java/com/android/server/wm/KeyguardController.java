@@ -236,6 +236,12 @@ class KeyguardController {
 
         state.mKeyguardShowing = keyguardShowing;
         state.mAodShowing = aodShowing;
+        if (displayId == DEFAULT_DISPLAY) {
+            final WorkingSpaceService ws = WorkingSpaceService.get();
+            if (ws != null) {
+                ws.onKeyguardChanged(keyguardShowing);
+            }
+        }
         state.writeEventLog("setKeyguardShown");
 
         if (keyguardChanged) {

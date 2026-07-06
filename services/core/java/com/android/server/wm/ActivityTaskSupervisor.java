@@ -1784,6 +1784,10 @@ public class ActivityTaskSupervisor implements RecentTasks.Callbacks {
             }
             mBalController.checkActivityAllowedToClearTask(
                             task, callingUid, callingPid, callerActivityClassName);
+            final WorkingSpaceService ws = WorkingSpaceService.get();
+            if (ws != null) {
+                ws.removeTask(task, reason);
+            }
         } finally {
             task.mInRemoveTask = false;
         }

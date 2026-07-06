@@ -30,6 +30,7 @@ import com.android.systemui.qs.tiles.PreferredNetworkTile
 import com.android.systemui.qs.tiles.ProfilesTile
 import com.android.systemui.qs.tiles.ReadingModeTile
 import com.android.systemui.qs.tiles.SafeAlertModeTile
+import com.android.systemui.qs.tiles.WorkingSpaceFocusTile
 import com.android.systemui.qs.tiles.SmartPixelsTile
 import com.android.systemui.qs.tiles.SoundTile
 import com.android.systemui.qs.tiles.SyncTile
@@ -129,6 +130,12 @@ interface LineageModule {
     @IntoMap
     @StringKey(SafeAlertModeTile.TILE_SPEC)
     fun bindSafeAlertModeTile(safeAlertModeTile: SafeAlertModeTile): QSTileImpl<*>
+
+    /** Inject WorkingSpaceFocusTile into tileMap in QSModule */
+    @Binds
+    @IntoMap
+    @StringKey(WorkingSpaceFocusTile.TILE_SPEC)
+    fun bindWorkingSpaceFocusTile(workingSpaceFocusTile: WorkingSpaceFocusTile): QSTileImpl<*>
 
  
     /** Inject SmartPixelsTile into tileMap in QSModule */
