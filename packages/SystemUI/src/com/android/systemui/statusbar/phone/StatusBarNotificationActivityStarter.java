@@ -680,6 +680,12 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
 
     @VisibleForTesting
     void launchFullScreenIntent(NotificationEntry entry) {
+        if (entry.shouldSuppressFullScreenIntent()) {
+            return;
+        }
+        if (isWorkingSpaceSessionActive()) {
+            return;
+        }
         // Skip if device is in VR mode.
         if (mPresenter.isDeviceInVrMode()) {
             mLogger.logFullScreenIntentSuppressedByVR(entry);
@@ -733,6 +739,14 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
     @Override
     public boolean isCollapsingToShowActivityOverLockscreen() {
         return mIsCollapsingToShowActivityOverLockscreen;
+    }
+
+    private boolean isWorkingSpaceSessionActive() {
+        return Settings.Secure.getIntForUser(
+                mContext.getContentResolver(),
+                "workingspace_session_active",
+                0,
+                mLockscreenUserManager.getCurrentUserId()) == 1;
     }
 
     private static boolean shouldAutoCancel(StatusBarNotification sbn) {
