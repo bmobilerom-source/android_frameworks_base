@@ -114,7 +114,8 @@ public class AmbientText extends FrameLayout {
 
         final String text = Settings.System.getStringForUser(resolver,
                 Settings.System.AMBIENT_TEXT_STRING, UserHandle.USER_CURRENT);
-        final boolean hasText = !TextUtils.isEmpty(text);
+        final String displayText = combineInboxAiLine(resolver, text);
+        final boolean hasText = !TextUtils.isEmpty(displayText);
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) textView.getLayoutParams();
         final int align = Settings.System.getIntForUser(resolver,
@@ -161,11 +162,27 @@ public class AmbientText extends FrameLayout {
         }
 
         textView.setLayoutParams(lp);
-        textView.setText(text);
+        textView.setText(displayText);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, updateTextSize());
         textView.setVisibility(hasText ? View.VISIBLE : View.GONE);
 
         updateAODClock(hasText);
+    }
+
+    private static String combineInboxAiLine(ContentResolver resolver, String ambientText) {
+        if (Settings.System.getIntForUser(resolver, "bmobile_inboxai_out_aod", 0,
+                UserHandle.USER_CURRENT) != 1) {
+            return ambientText;
+        }
+        final String inboxLine = Settings.System.getStringForUser(resolver,
+                "bmobile_inboxai_aod_line", UserHandle.USER_CURRENT);
+        if (TextUtils.isEmpty(inboxLine)) {
+            return ambientText;
+        }
+        if (TextUtils.isEmpty(ambientText)) {
+            return inboxLine;
+        }
+        return ambientText + "\n" + inboxLine;
     }
 
     private void updateAODClock(boolean hasText) {
