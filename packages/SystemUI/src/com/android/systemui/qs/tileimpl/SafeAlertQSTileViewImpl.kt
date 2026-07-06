@@ -6,6 +6,7 @@
 package com.android.systemui.qs.tileimpl
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources.ID_NULL
 import android.graphics.Canvas
@@ -49,6 +50,7 @@ class SafeAlertQSTileViewImpl @JvmOverloads constructor(
             LineageSettings.Secure.SAFEALERT_SOS_MODE,
             activeMode
         )
+        notifyEmergencyInfoSync()
     }
 
     private val touchListener = object : View.OnTouchListener {
@@ -219,6 +221,12 @@ class SafeAlertQSTileViewImpl @JvmOverloads constructor(
         }
     }
 
+    private fun notifyEmergencyInfoSync() {
+        context.sendBroadcast(
+            Intent(ACTION_APPLY_FROM_QS).setPackage(EMERGENCY_INFO_PACKAGE)
+        )
+    }
+
     private fun updateHeight() {
         val actualHeight =
             if (heightOverride != HeightOverrideable.NO_OVERRIDE) {
@@ -269,5 +277,7 @@ class SafeAlertQSTileViewImpl @JvmOverloads constructor(
 
     companion object {
         private const val ICON_TRANSLATION_DURATION = 200L
+        private const val EMERGENCY_INFO_PACKAGE = "com.android.emergency"
+        private const val ACTION_APPLY_FROM_QS = "com.bmobile.safealert.action.APPLY_FROM_QS"
     }
 }
