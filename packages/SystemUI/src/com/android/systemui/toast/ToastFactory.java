@@ -43,7 +43,7 @@ import javax.inject.Inject;
 public class ToastFactory implements Dumpable {
     // only one external ToastPlugin can be connected at a time.
     private ToastPlugin mExternalPlugin;
-    private final ToastPlugin mBuiltInPlugin;
+    private final BmobileToastPlugin mBuiltInPlugin;
 
     @Inject
     public ToastFactory(
@@ -73,8 +73,23 @@ public class ToastFactory implements Dumpable {
      */
     public SystemUIToast createToast(Context applicationContext, Context displayContext,
             CharSequence text, String packageName, int userId, int orientation) {
+        return createToast(applicationContext, displayContext, text, packageName, userId, orientation,
+                BmobileToastPlugin.STYLE_DEFAULT);
+    }
+
+    /**
+     * Create a toast to be shown by ToastUI.
+     */
+    public SystemUIToast createToast(Context applicationContext, Context displayContext,
+            CharSequence text, String packageName, int userId, int orientation, int toastStyle) {
         LayoutInflater layoutInflater = LayoutInflater.from(displayContext);
-        ToastPlugin plugin = getActivePlugin();
+        BmobileToastPlugin builtIn = getActiveBuiltInPlugin();
+        if (builtIn != null) {
+            return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
+                    builtIn.createToast(text, packageName, userId, toastStyle), packageName, userId,
+                    orientation);
+        }
+        ToastPlugin plugin = mExternalPlugin;
         if (plugin != null) {
             return new SystemUIToast(layoutInflater, applicationContext, displayContext, text,
                     plugin.createToast(text, packageName, userId), packageName, userId,
@@ -87,14 +102,11 @@ public class ToastFactory implements Dumpable {
     /** When "1", built-in BMobile toast styling is disabled (stock AOSP pill). */
     private static final String DISABLE_PROPERTY = "persist.sys.disable_bmobile_toast";
 
-    private ToastPlugin getActivePlugin() {
+    private BmobileToastPlugin getActiveBuiltInPlugin() {
         if (SystemProperties.getBoolean(DISABLE_PROPERTY, false)) {
-            return mExternalPlugin;
+            return null;
         }
-        if (mBuiltInPlugin != null) {
-            return mBuiltInPlugin;
-        }
-        return mExternalPlugin;
+        return mBuiltInPlugin;
     }
 
     @Override

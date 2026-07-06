@@ -843,12 +843,12 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
         @Override
         public void showToast(int uid, String packageName, IBinder token, CharSequence text,
                 IBinder windowToken, int duration,
-                @Nullable ITransientNotificationCallback callback, int displayId) {
+                @Nullable ITransientNotificationCallback callback, int displayId, int toastStyle) {
             IStatusBar bar = mBar;
             if (bar != null) {
                 try {
                     bar.showToast(uid, packageName, token, text, windowToken, duration, callback,
-                            displayId);
+                            displayId, toastStyle);
                 } catch (RemoteException ex) { }
             }
         }

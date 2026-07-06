@@ -114,7 +114,7 @@ public class ToastUI implements
     @MainThread
     public void showToast(int uid, String packageName, IBinder token, CharSequence text,
             IBinder windowToken, int duration, @Nullable ITransientNotificationCallback callback,
-            int displayId) {
+            int displayId, int toastStyle) {
         Runnable showToastRunnable = () -> {
             UserHandle userHandle = UserHandle.getUserHandleForUid(uid);
             Context context;
@@ -136,7 +136,7 @@ public class ToastUI implements
             }
             Context displayContext = context.createDisplayContext(display);
             mToast = mToastFactory.createToast(mContext, displayContext /* sysuiContext */, text,
-                    packageName, userHandle.getIdentifier(), mOrientation);
+                    packageName, userHandle.getIdentifier(), mOrientation, toastStyle);
 
             if (mToast.getInAnimation() != null) {
                 mToast.getInAnimation().start();

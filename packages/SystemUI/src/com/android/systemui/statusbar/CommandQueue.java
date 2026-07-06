@@ -463,7 +463,7 @@ public class CommandQueue extends IStatusBar.Stub implements
          */
         default void showToast(int uid, String packageName, IBinder token, CharSequence text,
                 IBinder windowToken, int duration,
-                @Nullable ITransientNotificationCallback callback, int displayId) { }
+                @Nullable ITransientNotificationCallback callback, int displayId, int toastStyle) { }
 
         /**
          * @see IStatusBar#hideToast(String, IBinder) (String, IBinder)
@@ -1094,7 +1094,7 @@ public class CommandQueue extends IStatusBar.Stub implements
     @Override
     public void showToast(int uid, String packageName, IBinder token, CharSequence text,
             IBinder windowToken, int duration, @Nullable ITransientNotificationCallback callback,
-            int displayId) {
+            int displayId, int toastStyle) {
         synchronized (mLock) {
             SomeArgs args = SomeArgs.obtain();
             args.arg1 = packageName;
@@ -1105,6 +1105,7 @@ public class CommandQueue extends IStatusBar.Stub implements
             args.argi1 = uid;
             args.argi2 = duration;
             args.argi3 = displayId;
+            args.argi4 = toastStyle;
             mHandler.obtainMessage(MSG_SHOW_TOAST, args).sendToTarget();
         }
     }
@@ -1859,9 +1860,10 @@ public class CommandQueue extends IStatusBar.Stub implements
                     int uid = args.argi1;
                     int duration = args.argi2;
                     int displayId = args.argi3;
+                    int toastStyle = args.argi4;
                     for (Callbacks callbacks : mCallbacks) {
                         callbacks.showToast(uid, packageName, token, text, windowToken, duration,
-                                callback, displayId);
+                                callback, displayId, toastStyle);
                     }
                     break;
                 }

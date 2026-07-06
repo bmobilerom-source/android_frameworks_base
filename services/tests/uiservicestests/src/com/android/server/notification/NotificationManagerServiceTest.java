@@ -1450,7 +1450,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
             int displayId) throws RemoteException {
         return ((INotificationManager) mService.mService).enqueueTextToast(testPackage,
                 new Binder(), text, TOAST_DURATION, isUiContext, displayId,
-                /* textCallback= */ null);
+                /* textCallback= */ null, /* toastStyle= */ 0);
     }
 
     private void mockIsVisibleBackgroundUsersSupported(boolean supported) {
@@ -1467,7 +1467,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
 
     private void verifyToastShownForTestPackage(String text, int displayId) {
         verify(mStatusBar).showToast(eq(mUid), eq(TEST_PACKAGE), any(), eq(text), any(),
-                eq(TOAST_DURATION), any(), eq(displayId));
+                eq(TOAST_DURATION), any(), eq(displayId), eq(0));
     }
 
     @Test
@@ -9480,13 +9480,13 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
         // first time trying to show the toast, showToast gets called
         enqueueTextToast(testPackage, "Text");
         verify(mStatusBar, times(1))
-                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt());
+                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt());
 
         // second time trying to show the same toast, showToast isn't called again (total number of
         // invocations stays at one)
         enqueueTextToast(testPackage, "Text");
         verify(mStatusBar, times(1))
-                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt());
+                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -9509,7 +9509,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
 
         enqueueTextToast(testPackage, "Text");
         verify(mStatusBar, times(0))
-                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt());
+                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -9532,7 +9532,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
 
         enqueueTextToast(testPackage, "Text");
         verify(mStatusBar, times(1))
-                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt());
+                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -9554,7 +9554,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
 
         enqueueTextToast(testPackage, "Text");
         verify(mStatusBar).showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(),
-                anyInt());
+                anyInt(), anyInt());
     }
 
     @Test
@@ -9584,7 +9584,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
 
         // but never shown
         verify(mStatusBar, times(0))
-                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt());
+                .showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt());
 
         // and removed when rate limited
         verify(mWindowManagerInternal)
@@ -9763,7 +9763,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
         // enqueue toast -> no toasts enqueued
         boolean wasEnqueued = enqueueTextToast(testPackage, "Text");
         verify(mStatusBar, never()).showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(),
-                anyInt());
+                anyInt(), anyInt());
         assertEquals(0, mService.mToastQueue.size());
         assertThat(wasEnqueued).isFalse();
     }
@@ -9787,7 +9787,7 @@ public class NotificationManagerServiceTest extends UiServiceTestCase {
         // enqueue toast -> no toasts enqueued
         boolean wasEnqueued = enqueueToast(testPackage, new TestableToastCallback());
         verify(mStatusBar, never()).showToast(anyInt(), any(), any(), any(), any(), anyInt(), any(),
-                anyInt());
+                anyInt(), anyInt());
         assertEquals(0, mService.mToastQueue.size());
         assertThat(wasEnqueued).isFalse();
     }

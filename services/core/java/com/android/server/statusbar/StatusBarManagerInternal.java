@@ -188,7 +188,7 @@ public interface StatusBarManagerInternal {
      */
     void showToast(int uid, String packageName, IBinder token, CharSequence text,
             IBinder windowToken, int duration,
-            @Nullable ITransientNotificationCallback textCallback, int displayId);
+            @Nullable ITransientNotificationCallback textCallback, int displayId, int toastStyle);
 
     /** @see com.android.internal.statusbar.IStatusBar#hideToast(String, IBinder)  */
     void hideToast(String packageName, IBinder token);

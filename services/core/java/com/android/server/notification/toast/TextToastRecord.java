@@ -36,6 +36,7 @@ public class TextToastRecord extends ToastRecord {
     private static final String TAG = NotificationManagerService.TAG;
 
     public final CharSequence text;
+    public final int toastStyle;
     @Nullable
     private final StatusBarManagerInternal mStatusBar;
     @Nullable
@@ -45,12 +46,13 @@ public class TextToastRecord extends ToastRecord {
             @Nullable StatusBarManagerInternal statusBarManager, int uid, int pid,
             String packageName, boolean isSystemToast, IBinder token, CharSequence text,
             int duration, Binder windowToken, int displayId,
-            @Nullable ITransientNotificationCallback callback) {
+            @Nullable ITransientNotificationCallback callback, int toastStyle) {
         super(notificationManager, uid, pid, packageName, isSystemToast, token, duration,
                 windowToken, displayId);
         mStatusBar = statusBarManager;
         mCallback = callback;
         this.text = checkNotNull(text);
+        this.toastStyle = toastStyle;
     }
 
     @Override
@@ -63,7 +65,7 @@ public class TextToastRecord extends ToastRecord {
             return false;
         }
         mStatusBar.showToast(uid, pkg, token, text, windowToken, getDuration(), mCallback,
-                displayId);
+                displayId, toastStyle);
         return true;
     }
 
@@ -88,6 +90,7 @@ public class TextToastRecord extends ToastRecord {
                 + " isSystemToast=" + isSystemToast
                 + " token=" + token
                 + " text=" + text
+                + " toastStyle=" + toastStyle
                 + " duration=" + getDuration()
                 + "}";
     }
