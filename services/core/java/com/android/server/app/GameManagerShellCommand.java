@@ -28,6 +28,8 @@ import android.os.ServiceManager;
 import android.os.ServiceManager.ServiceNotFoundException;
 import android.os.ShellCommand;
 
+import com.android.server.wm.FocusListManager;
+
 import java.io.PrintWriter;
 import java.util.Locale;
 import java.util.StringJoiner;
@@ -50,9 +52,12 @@ public class GameManagerShellCommand extends ShellCommand {
     private static final String UNSUPPORTED_MODE_NUM = String.valueOf(
             GameManager.GAME_MODE_UNSUPPORTED);
 
-    private PackageManager mPackageManager;
+    private final Context mContext;
+    private final PackageManager mPackageManager;
 
-    public GameManagerShellCommand(@NonNull PackageManager packageManager) {
+    public GameManagerShellCommand(@NonNull Context context,
+            @NonNull PackageManager packageManager) {
+        mContext = context;
         mPackageManager = packageManager;
     }
 
@@ -98,6 +103,9 @@ public class GameManagerShellCommand extends ShellCommand {
     }
 
     private boolean isPackageGame(String packageName, int userId, PrintWriter pw) {
+        if (FocusListManager.getInstance(mContext).isListed(packageName)) {
+            return true;
+        }
         try {
             final ApplicationInfo applicationInfo = mPackageManager
                     .getApplicationInfoAsUser(packageName, PackageManager.MATCH_ALL, userId);
@@ -105,7 +113,7 @@ public class GameManagerShellCommand extends ShellCommand {
             if (!isGame) {
                 pw.println("Package " + packageName + " is not of game type, to use the game "
                         + "mode commands, it must specify game category in the manifest as "
-                        + "android:appCategory=\"game\"");
+                        + "android:appCategory=\"game\", or be registered in Working Space");
             }
             return isGame;
         } catch (PackageManager.NameNotFoundException e) {

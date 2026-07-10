@@ -275,7 +275,7 @@ public final class GameManagerService extends IGameManagerService.Stub {
     @Override
     public void onShellCommand(FileDescriptor in, FileDescriptor out, FileDescriptor err,
             String[] args, ShellCallback callback, ResultReceiver result) {
-        new GameManagerShellCommand(mPackageManager).exec(this, in, out, err, args, callback,
+        new GameManagerShellCommand(mContext, mPackageManager).exec(this, in, out, err, args, callback,
                 result);
     }
 
@@ -1028,9 +1028,20 @@ public final class GameManagerService extends IGameManagerService.Stub {
         }
     }
 
+    private static final String LISTED_APP_DEFAULT_INTERVENTION_CONFIG =
+            "mode=2,downscaleFactor=0.7:mode=3,downscaleFactor=0.8";
+
     private @GameMode int[] getAvailableGameModesUnchecked(String packageName, int userId) {
         final GamePackageConfiguration config = getConfig(packageName, userId);
         if (config == null) {
+            if (FocusListManager.getInstance(mContext).isListed(packageName)) {
+                return new int[]{
+                        GameManager.GAME_MODE_STANDARD,
+                        GameManager.GAME_MODE_PERFORMANCE,
+                        GameManager.GAME_MODE_BATTERY,
+                        GameManager.GAME_MODE_CUSTOM
+                };
+            }
             return new int[]{GameManager.GAME_MODE_STANDARD, GameManager.GAME_MODE_CUSTOM};
         }
         return config.getAvailableGameModes();
@@ -1178,6 +1189,7 @@ public final class GameManagerService extends IGameManagerService.Stub {
             Slog.d(TAG, "No-op for attempt to set game mode for non-game app: " + packageName);
             return;
         }
+        ensureListedAppInterventionConfig(packageName, userId);
         int fromGameMode;
         synchronized (mLock) {
             userId = ActivityManager.handleIncomingUser(Binder.getCallingPid(),
@@ -1696,6 +1708,20 @@ public final class GameManagerService extends IGameManagerService.Stub {
         }
     }
 
+
+    private void ensureListedAppInterventionConfig(String packageName, @UserIdInt int userId) {
+        if (!FocusListManager.getInstance(mContext).isListed(packageName)) {
+            return;
+        }
+        final String existing = DeviceConfig.getProperty(
+                DeviceConfig.NAMESPACE_GAME_OVERLAY, packageName);
+        if (existing != null && !existing.isEmpty()) {
+            return;
+        }
+        DeviceConfig.setProperty(DeviceConfig.NAMESPACE_GAME_OVERLAY, packageName,
+                LISTED_APP_DEFAULT_INTERVENTION_CONFIG, false);
+        updateConfigsForUser(userId, false /*checkGamePackage*/, packageName);
+    }
 
     private void updateInterventions(String packageName,
             @GameMode int gameMode, @UserIdInt int userId) {
