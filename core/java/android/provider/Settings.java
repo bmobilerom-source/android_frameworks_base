@@ -13717,6 +13717,35 @@ public final class Settings {
         public static final String LOCK_SCREEN_WEATHER_ENABLED = "lockscreen_weather_enabled";
 
         /**
+         * Whether lockscreen weather shows the location (city).
+         *
+         * @hide
+         */
+        public static final String LOCK_SCREEN_WEATHER_LOCATION = "lockscreen_weather_location";
+
+        /**
+         * Whether lockscreen weather shows the condition text.
+         *
+         * @hide
+         */
+        public static final String LOCK_SCREEN_WEATHER_TEXT = "lockscreen_weather_text";
+
+        /**
+         * Whether lockscreen weather shows wind speed and direction.
+         *
+         * @hide
+         */
+        public static final String LOCK_SCREEN_WEATHER_WIND_INFO = "lockscreen_weather_wind_info";
+
+        /**
+         * Whether lockscreen weather shows humidity.
+         *
+         * @hide
+         */
+        public static final String LOCK_SCREEN_WEATHER_HUMIDITY_INFO =
+                "lockscreen_weather_humidity_info";
+
+        /**
          * Whether the feature that the device will fire a haptic when users scroll and hit
          * the edge of the screen is enabled.
          *

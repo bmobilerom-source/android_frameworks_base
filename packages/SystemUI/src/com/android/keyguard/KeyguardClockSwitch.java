@@ -29,6 +29,7 @@ import androidx.core.content.res.ResourcesCompat;
 
 import com.android.app.animation.Interpolators;
 import com.android.keyguard.dagger.KeyguardStatusViewScope;
+import com.android.systemui.clocks.ClockStyle;
 import com.android.systemui.keyguard.MigrateClocksToBlueprint;
 import com.android.systemui.log.LogBuffer;
 import com.android.systemui.log.core.LogLevel;
@@ -254,7 +255,8 @@ public class KeyguardClockSwitch extends RelativeLayout {
     }
 
     private boolean isCustomLockscreenClockEnabled() {
-        return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style", 1) != 0;
+        return Settings.Secure.getInt(getContext().getContentResolver(), "clock_style",
+                ClockStyle.DEFAULT_CLOCK_STYLE) != 0;
     }
 
     private void updateAospClockFrameVisibility() {

@@ -44,6 +44,7 @@ public class OmniJawsClient {
     public static final String SERVICE_PACKAGE = "org.omnirom.omnijaws";
     public static final Uri WEATHER_URI = Uri.parse("content://org.omnirom.omnijaws.provider/weather");
     public static final Uri SETTINGS_URI = Uri.parse("content://org.omnirom.omnijaws.provider/settings");
+    public static final Uri HOURLY_URI = Uri.parse("content://org.omnirom.omnijaws.provider/hourly");
     public static final String WEATHER_UPDATE = SERVICE_PACKAGE + ".WEATHER_UPDATE";
     public static final String WEATHER_ERROR = SERVICE_PACKAGE + ".WEATHER_ERROR";
 
@@ -58,11 +59,17 @@ public class OmniJawsClient {
     public static final String[] WEATHER_PROJECTION = {
             "city", "wind_speed", "wind_direction", "condition_code", "temperature",
             "humidity", "condition", "forecast_low", "forecast_high", "forecast_condition",
-            "forecast_condition_code", "time_stamp", "forecast_date", "pin_wheel"
+            "forecast_condition_code", "time_stamp", "forecast_date", "pin_wheel",
+            "feels_like", "pressure", "uvi", "visibility", "dew_point", "sunrise", "sunset"
     };
 
     public static final String[] SETTINGS_PROJECTION = {
             "enabled", "units", "provider", "setup", "icon_pack"
+    };
+
+    public static final String[] HOURLY_PROJECTION = {
+            "hourly_temperature", "hourly_condition_code", "hourly_condition",
+            "hourly_timestamp", "hourly_humidity", "hourly_wind_speed"
     };
 
     private static final DecimalFormat sNoDigitsFormat = new DecimalFormat("0");
@@ -122,25 +129,56 @@ public class OmniJawsClient {
             return;
         }
 
+        WeatherInfo info = null;
+
         try (Cursor weatherCursor = context.getContentResolver().query(
                 WEATHER_URI, WEATHER_PROJECTION, null, null, null)) {
 
             if (weatherCursor != null && weatherCursor.getCount() > 0) {
-                mCachedInfo = new WeatherInfo();
+                info = new WeatherInfo();
                 List<DayForecast> forecasts = new ArrayList<>();
 
                 for (int i = 0; i < weatherCursor.getCount(); i++) {
                     weatherCursor.moveToPosition(i);
                     if (i == 0) {
-                        mCachedInfo.city = weatherCursor.getString(0);
-                        mCachedInfo.windSpeed = getFormattedValue(weatherCursor.getFloat(1));
-                        mCachedInfo.windDirection = weatherCursor.getInt(2) + "\u00b0";
-                        mCachedInfo.conditionCode = weatherCursor.getInt(3);
-                        mCachedInfo.temp = getFormattedValue(weatherCursor.getFloat(4));
-                        mCachedInfo.humidity = weatherCursor.getString(5);
-                        mCachedInfo.condition = weatherCursor.getString(6);
-                        mCachedInfo.timeStamp = Long.parseLong(weatherCursor.getString(11));
-                        mCachedInfo.pinWheel = weatherCursor.getString(13);
+                        info.city = weatherCursor.getString(0);
+                        info.windSpeed = getFormattedValue(weatherCursor.getFloat(1));
+                        info.windDirection = weatherCursor.getInt(2) + "\u00b0";
+                        info.conditionCode = weatherCursor.getInt(3);
+                        info.temp = getFormattedValue(weatherCursor.getFloat(4));
+                        info.humidity = weatherCursor.getString(5);
+                        info.condition = weatherCursor.getString(6);
+                        info.timeStamp = Long.parseLong(weatherCursor.getString(11));
+                        info.pinWheel = weatherCursor.getString(13);
+
+                        int colFeelsLike = weatherCursor.getColumnIndex("feels_like");
+                        if (colFeelsLike != -1) {
+                            info.feelsLike = weatherCursor.getFloat(colFeelsLike);
+                        }
+                        int colPressure = weatherCursor.getColumnIndex("pressure");
+                        if (colPressure != -1) {
+                            info.pressure = weatherCursor.getFloat(colPressure);
+                        }
+                        int colUvi = weatherCursor.getColumnIndex("uvi");
+                        if (colUvi != -1) {
+                            info.uvi = weatherCursor.getFloat(colUvi);
+                        }
+                        int colVisibility = weatherCursor.getColumnIndex("visibility");
+                        if (colVisibility != -1) {
+                            info.visibility = weatherCursor.getFloat(colVisibility);
+                        }
+                        int colDewPoint = weatherCursor.getColumnIndex("dew_point");
+                        if (colDewPoint != -1) {
+                            info.dewPoint = weatherCursor.getFloat(colDewPoint);
+                        }
+                        int colSunrise = weatherCursor.getColumnIndex("sunrise");
+                        if (colSunrise != -1) {
+                            info.sunrise = weatherCursor.getLong(colSunrise);
+                        }
+                        int colSunset = weatherCursor.getColumnIndex("sunset");
+                        if (colSunset != -1) {
+                            info.sunset = weatherCursor.getLong(colSunset);
+                        }
                     } else {
                         DayForecast day = new DayForecast();
                         day.low = getFormattedValue(weatherCursor.getFloat(7));
@@ -151,10 +189,11 @@ public class OmniJawsClient {
                         forecasts.add(day);
                     }
                 }
-                mCachedInfo.forecasts = forecasts;
+                info.forecasts = forecasts;
             }
         } catch (Exception e) {
             Log.e(TAG, "queryWeather: weather", e);
+            info = null;
         }
 
         try (Cursor settingsCursor = context.getContentResolver().query(
@@ -162,16 +201,50 @@ public class OmniJawsClient {
 
             if (settingsCursor != null && settingsCursor.moveToFirst()) {
                 mMetric = settingsCursor.getInt(1) == 0;
-                if (mCachedInfo != null) {
-                    mCachedInfo.tempUnits = getTemperatureUnit();
-                    mCachedInfo.windUnits = getWindUnit();
-                    mCachedInfo.provider = settingsCursor.getString(2);
-                    mCachedInfo.iconPack = settingsCursor.getString(4);
+                if (info != null) {
+                    info.tempUnits = getTemperatureUnit();
+                    info.windUnits = getWindUnit();
+                    info.provider = settingsCursor.getString(2);
+                    info.iconPack = settingsCursor.getString(4);
                 }
             }
         } catch (Exception e) {
             Log.e(TAG, "queryWeather: settings", e);
         }
+
+        if (info != null) {
+            try (Cursor hourlyCursor = context.getContentResolver().query(
+                    HOURLY_URI, HOURLY_PROJECTION, null, null, null)) {
+                if (hourlyCursor != null && hourlyCursor.getCount() > 0) {
+                    final int colTemp = hourlyCursor.getColumnIndex("hourly_temperature");
+                    final int colCode = hourlyCursor.getColumnIndex("hourly_condition_code");
+                    final int colCondition = hourlyCursor.getColumnIndex("hourly_condition");
+                    final int colTimestamp = hourlyCursor.getColumnIndex("hourly_timestamp");
+                    final int colHumidity = hourlyCursor.getColumnIndex("hourly_humidity");
+                    final int colWindSpeed = hourlyCursor.getColumnIndex("hourly_wind_speed");
+
+                    if (colTemp != -1 && colCode != -1 && colCondition != -1
+                            && colTimestamp != -1 && colHumidity != -1 && colWindSpeed != -1) {
+                        List<HourlyForecast> hourly = new ArrayList<>();
+                        while (hourlyCursor.moveToNext()) {
+                            HourlyForecast h = new HourlyForecast();
+                            h.temperature = hourlyCursor.getFloat(colTemp);
+                            h.conditionCode = hourlyCursor.getInt(colCode);
+                            h.condition = hourlyCursor.getString(colCondition);
+                            h.timestamp = hourlyCursor.getLong(colTimestamp);
+                            h.humidity = hourlyCursor.getFloat(colHumidity);
+                            h.windSpeed = hourlyCursor.getFloat(colWindSpeed);
+                            hourly.add(h);
+                        }
+                        info.hourlyForecasts = hourly;
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "queryWeather: hourly", e);
+            }
+        }
+
+        mCachedInfo = info;
 
         updateSettings(context);
     }
@@ -363,6 +436,15 @@ public class OmniJawsClient {
         public String pinWheel;
         public String iconPack;
 
+        public float feelsLike = Float.NaN;
+        public float pressure = Float.NaN;
+        public float uvi = Float.NaN;
+        public float visibility = Float.NaN;
+        public float dewPoint = Float.NaN;
+        public long sunrise;
+        public long sunset;
+        public List<HourlyForecast> hourlyForecasts;
+
         public String getLastUpdateTime() {
             return new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date(timeStamp));
         }
@@ -383,6 +465,20 @@ public class OmniJawsClient {
         @Override
         public String toString() {
             return "[" + date + " - " + low + "/" + high + " - " + condition + "]";
+        }
+    }
+
+    public static class HourlyForecast {
+        public float temperature;
+        public int conditionCode;
+        public String condition;
+        public long timestamp;
+        public float humidity;
+        public float windSpeed;
+
+        @Override
+        public String toString() {
+            return "[" + new Date(timestamp) + " - " + temperature + " - " + condition + "]";
         }
     }
 }

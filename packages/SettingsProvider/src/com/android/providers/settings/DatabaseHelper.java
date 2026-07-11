@@ -2183,9 +2183,6 @@ class DatabaseHelper extends SQLiteOpenHelper {
             // Three finger gesture default
             loadIntegerSetting(stmt, Settings.System.THREE_FINGER_GESTURE, R.integer.def_three_finger_gesture);
 
-            // Clock style default (OOS clock) - handled by TunerService
-            // loadIntegerSetting(stmt, Settings.Secure.CLOCK_STYLE, R.integer.def_clock_style);
-
             loadDefaultHapticSettings(stmt);
 
             // Load hide navbar setting
@@ -2286,6 +2283,19 @@ class DatabaseHelper extends SQLiteOpenHelper {
 
             loadIntegerSetting(stmt, Settings.Secure.LONG_PRESS_TIMEOUT,
                     R.integer.def_long_press_timeout_millis);
+
+            // Lockscreen clock (Willow) and weather defaults — stored in secure (clock_style key).
+            loadIntegerSetting(stmt, "clock_style", R.integer.def_clock_style);
+            loadBooleanSetting(stmt, Settings.Secure.LOCK_SCREEN_WEATHER_ENABLED,
+                    R.bool.def_lockscreen_weather_enabled);
+            loadBooleanSetting(stmt, Settings.Secure.LOCK_SCREEN_WEATHER_LOCATION,
+                    R.bool.def_lockscreen_weather_location);
+            loadBooleanSetting(stmt, Settings.Secure.LOCK_SCREEN_WEATHER_TEXT,
+                    R.bool.def_lockscreen_weather_text);
+            loadBooleanSetting(stmt, Settings.Secure.LOCK_SCREEN_WEATHER_WIND_INFO,
+                    R.bool.def_lockscreen_weather_wind_info);
+            loadBooleanSetting(stmt, Settings.Secure.LOCK_SCREEN_WEATHER_HUMIDITY_INFO,
+                    R.bool.def_lockscreen_weather_humidity_info);
 
             loadBooleanSetting(stmt, Settings.Secure.TOUCH_EXPLORATION_ENABLED,
                     R.bool.def_touch_exploration_enabled);

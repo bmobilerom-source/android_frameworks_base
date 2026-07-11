@@ -139,7 +139,8 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
         @Override
         public void onChange(boolean change) {
             mClockStyle = mSecureSettings.getIntForUser(
-                ClockStyle.CLOCK_STYLE_KEY, 1, UserHandle.USER_CURRENT);
+                ClockStyle.CLOCK_STYLE_KEY, ClockStyle.DEFAULT_CLOCK_STYLE,
+                UserHandle.USER_CURRENT);
             mEnableCustomClock = mClockStyle != 0;
             updateDoubleLineClock();
         }
@@ -147,7 +148,8 @@ public class KeyguardClockSwitchController extends ViewController<KeyguardClockS
 
     private void refreshCustomClockState() {
         mClockStyle = mSecureSettings.getIntForUser(
-                ClockStyle.CLOCK_STYLE_KEY, 1, UserHandle.USER_CURRENT);
+                ClockStyle.CLOCK_STYLE_KEY, ClockStyle.DEFAULT_CLOCK_STYLE,
+                UserHandle.USER_CURRENT);
         mEnableCustomClock = mClockStyle != 0;
     }
 

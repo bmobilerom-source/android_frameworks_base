@@ -197,8 +197,15 @@
     <!-- Default for three finger gesture -->
     <integer name="def_three_finger_gesture">1</integer>
 
-    <!-- Default for clock style (OOS clock) - handled by TunerService -->
-    <!-- <integer name="def_clock_style">1</integer> -->
+    <!-- Default for clock style (Willow) -->
+    <integer name="def_clock_style">11</integer>
+
+    <!-- Lockscreen weather secure setting defaults -->
+    <bool name="def_lockscreen_weather_enabled">true</bool>
+    <bool name="def_lockscreen_weather_location">true</bool>
+    <bool name="def_lockscreen_weather_text">true</bool>
+    <bool name="def_lockscreen_weather_wind_info">false</bool>
+    <bool name="def_lockscreen_weather_humidity_info">false</bool>
 
     <!-- Default for Settings.Global.LOW_BATTERY_SOUND_TIMEOUT.
          0 means no timeout; battery sounds will always play

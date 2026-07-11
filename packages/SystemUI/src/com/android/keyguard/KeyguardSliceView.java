@@ -159,6 +159,7 @@ public class KeyguardSliceView extends LinearLayout {
         layoutParams.gravity = Gravity.START;
         mRow.setLayoutParams(layoutParams);
 
+        int nextViewIndex = 0;
         for (int i = startIndex; i < subItemsCount; i++) {
             RowContent rc = (RowContent) subItems.get(i);
             SliceItem item = rc.getSliceItem();
@@ -175,8 +176,8 @@ public class KeyguardSliceView extends LinearLayout {
                 button = new KeyguardSliceTextView(mContext);
                 button.setTextColor(blendedColor);
                 button.setTag(itemTag);
-                final int viewIndex = i - (mHasHeader ? 1 : 0);
-                mRow.addView(button, viewIndex);
+                mRow.addView(button, nextViewIndex);
+                nextViewIndex++;
             }
 
             PendingIntent pendingIntent = null;

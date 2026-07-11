@@ -64,6 +64,8 @@ public class ClockStyle extends RelativeLayout {
 
     public static final String CLOCK_STYLE_KEY = "clock_style";
     public static final String CLOCK_TAGLINE_KEY = "lockscreen_clock_tagline";
+    /** Willow lockscreen clock (includes weather row). */
+    public static final int DEFAULT_CLOCK_STYLE = 11;
 
     private static final String TAG_ACCENT = "accent";
     private static final String TAG_SECONDARY = "secondary";
@@ -240,11 +242,13 @@ public class ClockStyle extends RelativeLayout {
     }
 
     private void updateClockStyle() {
-        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 1);
+        mClockStyle = Settings.Secure.getInt(mContext.getContentResolver(), CLOCK_STYLE_KEY,
+                DEFAULT_CLOCK_STYLE);
 
         if (mClockStyle < 0 || mClockStyle >= CLOCK_LAYOUTS.length) {
-            mClockStyle = 1;
-            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY, 1);
+            mClockStyle = DEFAULT_CLOCK_STYLE;
+            Settings.Secure.putInt(mContext.getContentResolver(), CLOCK_STYLE_KEY,
+                    DEFAULT_CLOCK_STYLE);
         }
 
         updateClockView();

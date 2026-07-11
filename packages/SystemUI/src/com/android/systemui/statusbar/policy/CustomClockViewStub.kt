@@ -97,8 +97,8 @@ class CustomClockViewStub @JvmOverloads constructor(
 
     private fun applyExpandedScale() {
         if (currentClockView == null) return
-        // 10% base size for all styles; grow another 30% from QQS midpoint through fully expanded QS.
-        val t = ((expandFraction - 0.5f) / 0.5f).coerceIn(0f, 1f)
+        // Scale from QQS (fraction 0) through fully expanded QS (fraction 1).
+        val t = expandFraction.coerceIn(0f, 1f)
         val scale = BASE_CLOCK_SCALE * (1f + EXPAND_GROWTH * t)
 
         val targetScaleX = scale

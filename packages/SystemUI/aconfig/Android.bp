@@ -47,3 +47,16 @@ java_aconfig_library {
     aconfig_declarations: "com_android_systemui_flags",
     sdk_version: "system_current",
 }
+
+aconfig_values {
+    name: "com_android_systemui_bmobile_qs_values",
+    package: "com.android.systemui",
+    srcs: ["bmobile_qs_compose.values"],
+}
+
+aconfig_value_set {
+    name: "com_android_systemui_bmobile_qs_value_set",
+    values: [
+        "com_android_systemui_bmobile_qs_values",
+    ],
+}
