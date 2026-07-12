@@ -269,5 +269,82 @@ public class SystemSettingsValidators {
         VALIDATORS.put(System.NOTIFICATION_COOLDOWN_VIBRATE_UNLOCKED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.PREFERRED_REGION, ANY_STRING_VALIDATOR);
         VALIDATORS.put(System.ONGOING_ACTION_CHIP, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.SECURE_LOCKSCREEN_QS_DISABLED, BOOLEAN_VALIDATOR);
+
+        // BMobile ROM — Study Helper, Inbox AI, shared AI toggles (Settings app must persist these).
+        registerBmobileSystemSettings();
+    }
+
+    private static void registerBmobileSystemSettings() {
+        final Validator bool = BOOLEAN_VALIDATOR;
+        final Validator integer = ANY_INTEGER_VALIDATOR;
+        final Validator text = ANY_STRING_VALIDATOR;
+
+        // Study Helper / Tutor
+        VALIDATORS.put("bmobile_tutor_enabled", bool);
+        VALIDATORS.put("bmobile_tutor_launcher_style", integer);
+        VALIDATORS.put("bmobile_tutor_study_mode", integer);
+        VALIDATORS.put("bmobile_tutor_auto_profile", integer);
+        VALIDATORS.put("bmobile_tutor_auto_llm_mode", integer);
+        VALIDATORS.put("bmobile_tutor_auto_mode_enabled", bool);
+        VALIDATORS.put("bmobile_tutor_last_manual_study_mode", integer);
+        VALIDATORS.put("bmobile_tutor_model_installed_mode", integer);
+        VALIDATORS.put("bmobile_tutor_chat_enter_send", bool);
+        VALIDATORS.put("bmobile_tutor_topic_shortcuts", bool);
+        VALIDATORS.put("bmobile_tutor_read_aloud", bool);
+        VALIDATORS.put("bmobile_tutor_socratic_mode", bool);
+        VALIDATORS.put("bmobile_tutor_quiz_mode", bool);
+        VALIDATORS.put("bmobile_tutor_streaming", bool);
+        VALIDATORS.put("bmobile_tutor_parent_prompt", text);
+        VALIDATORS.put("bmobile_tutor_answer_profile", integer);
+        VALIDATORS.put("bmobile_tutor_mini_rag", bool);
+        VALIDATORS.put("bmobile_tutor_semantic_rag", bool);
+        VALIDATORS.put("bmobile_tutor_homework_ocr", bool);
+        VALIDATORS.put("bmobile_tutor_whisper_stt", bool);
+        VALIDATORS.put("bmobile_tutor_overlay_boot_pending", bool);
+
+        // Shared across AI apps
+        VALIDATORS.put("bmobile_ai_hard_offline", bool);
+        VALIDATORS.put("bmobile_ai_asset_download_state", integer);
+        VALIDATORS.put("bmobile_ai_asset_download_progress", integer);
+        VALIDATORS.put("bmobile_ai_asset_download_current", text);
+        VALIDATORS.put("bmobile_ai_asset_download_message", text);
+        VALIDATORS.put("bmobile_ai_catalog_base_url", text);
+        VALIDATORS.put("bmobile_keyboard_ai_enabled", bool);
+
+        // Inbox AI
+        VALIDATORS.put("bmobile_inboxai_enabled", bool);
+        VALIDATORS.put("bmobile_inboxai_out_notif", bool);
+        VALIDATORS.put("bmobile_inboxai_out_feed", bool);
+        VALIDATORS.put("bmobile_inboxai_out_aod", bool);
+        VALIDATORS.put("bmobile_inboxai_out_overlay", bool);
+        VALIDATORS.put("bmobile_inboxai_overlay_urgent_only", bool);
+        VALIDATORS.put("bmobile_inboxai_ingest_calls", bool);
+        VALIDATORS.put("bmobile_inboxai_ingest_incoming", bool);
+        VALIDATORS.put("bmobile_inboxai_diagnostics", bool);
+        VALIDATORS.put("bmobile_inboxai_retention_days", integer);
+        VALIDATORS.put("bmobile_inboxai_feed_saved_only", bool);
+        VALIDATORS.put("bmobile_inboxai_erase_delete_models", bool);
+        VALIDATORS.put("bmobile_inboxai_allowlist_contacts", bool);
+        VALIDATORS.put("bmobile_inboxai_gate_screen_off", bool);
+        VALIDATORS.put("bmobile_inboxai_gate_dnd", bool);
+        VALIDATORS.put("bmobile_inboxai_digest_enabled", bool);
+        VALIDATORS.put("bmobile_inboxai_digest_morning_hour", integer);
+        VALIDATORS.put("bmobile_inboxai_digest_evening_hour", integer);
+        VALIDATORS.put("bmobile_inboxai_digest_last_run", integer);
+        VALIDATORS.put("bmobile_inboxai_aod_line", text);
+        VALIDATORS.put("bmobile_inboxai_aod_updated", integer);
+        VALIDATORS.put("bmobile_inboxai_feed_view", text);
+        VALIDATORS.put("bmobile_inboxai_last_erase_ms", integer);
+        VALIDATORS.put("bmobile_inboxai_model_mode", integer);
+        VALIDATORS.put("bmobile_inboxai_model_installed_mode", integer);
+        VALIDATORS.put("bmobile_inboxai_allowlist_enabled", bool);
+        VALIDATORS.put("bmobile_inboxai_package_allowlist", text);
+        VALIDATORS.put("bmobile_inboxai_journal_enabled", bool);
+        VALIDATORS.put("bmobile_inboxai_journal_snippets", bool);
+        VALIDATORS.put("bmobile_inboxai_journal_parent_lock", bool);
+        VALIDATORS.put("bmobile_inboxai_quiet_hours_enabled", bool);
+        VALIDATORS.put("bmobile_inboxai_quiet_start_hour", integer);
+        VALIDATORS.put("bmobile_inboxai_quiet_end_hour", integer);
     }
 }

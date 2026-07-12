@@ -24,9 +24,11 @@ import android.speech.RecognizerIntent
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
+import com.android.internal.logging.nano.MetricsProto.MetricsEvent
 import com.android.systemui.Dependency
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
+import com.android.settingslib.core.instrumentation.MetricsFeatureProvider
 import java.lang.reflect.Method
 
 class ActivityLauncherUtils(private val context: Context) {
@@ -35,6 +37,10 @@ class ActivityLauncherUtils(private val context: Context) {
         private const val PERSONALIZATIONS_ACTIVITY = "com.android.settings.Settings\$personalizationSettingsLayoutActivity"
         private const val SERVICE_PACKAGE = "org.omnirom.omnijaws"
         private const val TAG = "ActivityLauncherUtils"
+        private const val STUDY_HELPER_TUTOR_PACKAGE = "com.bmobile.tutor"
+        private const val STUDY_HELPER_SETTINGS_FRAGMENT =
+            "com.bmobile.fragments.StudyHelperSettingsFragment"
+        private const val SUB_SETTINGS_CLASS = "com.android.settings.SubSettings"
     }
 
     private val activityStarter: ActivityStarter? = Dependency.get(ActivityStarter::class.java)
@@ -117,6 +123,38 @@ class ActivityLauncherUtils(private val context: Context) {
         launchCalculator()
     }
 
+    /** Opens Settings → Study Helper when BMobile Tutor is installed. */
+    fun launchStudyHelperPage() {
+        if (!isStudyHelperInstalled()) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.study_helper_not_installed),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val intent =
+            Intent(Intent.ACTION_MAIN).apply {
+                component = ComponentName("com.android.settings", SUB_SETTINGS_CLASS)
+                putExtra(":settings:show_fragment", STUDY_HELPER_SETTINGS_FRAGMENT)
+                putExtra(":settings:show_fragment_title", context.getString(R.string.study_helper))
+                putExtra(
+                    MetricsFeatureProvider.EXTRA_SOURCE_METRICS_CATEGORY,
+                    MetricsEvent.CUSTOM_SETTINGS,
+                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        activityStarter?.startActivity(intent, true)
+    }
+
+    fun isStudyHelperInstalled(): Boolean =
+        try {
+            packageManager.getPackageInfo(STUDY_HELPER_TUTOR_PACKAGE, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+
     fun launchSettingsComponent(className: String) {
         val intent = if (className == PERSONALIZATIONS_ACTIVITY) {
             Intent(Intent.ACTION_MAIN)
@@ -174,11 +212,26 @@ class ActivityLauncherUtils(private val context: Context) {
     }
 
     fun launchMediaPlayerApp(packageName: String) {
-        if (packageName.isNotEmpty()) {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            launchIntent?.let {
-                activityStarter?.startActivity(it, true)
-            }
+        launchMediaPlayerForPackage(packageName)
+    }
+
+    fun launchMediaPlayerApp() {
+        launchMediaPlayerForPackage(getActiveMediaPackage())
+    }
+
+    private fun launchMediaPlayerForPackage(primaryPackage: String) {
+        val candidates =
+            listOf(
+                    primaryPackage,
+                    MediaSessionSelector.getDefaultMusicPlayerPackage(context),
+                    getInstalledMusicApp(),
+                )
+                .filter { it.isNotEmpty() }
+                .distinct()
+        for (pkg in candidates) {
+            val launchIntent = packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            activityStarter?.startActivity(launchIntent, true)
+            return
         }
     }
 
@@ -186,16 +239,6 @@ class ActivityLauncherUtils(private val context: Context) {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
         launchIntent?.let {
             activityStarter?.startActivity(it, true)
-        }
-    }
-
-    fun launchMediaPlayerApp() {
-        val packageName = getActiveMediaPackage()
-        if (packageName.isNotEmpty()) {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            launchIntent?.let {
-                activityStarter?.startActivity(it, true)
-            }
         }
     }
 

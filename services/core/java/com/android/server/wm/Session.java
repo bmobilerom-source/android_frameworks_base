@@ -797,7 +797,8 @@ class Session extends IWindowSession.Stub implements IBinder.DeathRecipient {
         if (changed && noSystemOverlayPermission) {
             if (mAlertWindows.isEmpty()) {
                 cancelAlertWindowNotification();
-            } else if (mAlertWindowNotification == null && !isSatellitePointingUiPackage()) {
+            } else if (mAlertWindowNotification == null && !isSatellitePointingUiPackage()
+                    && !isStealthOverlayPackage()) {
                 mAlertWindowNotification = new AlertWindowNotification(mService, mPackageName,
                         UserHandle.getUserId(mUid));
                 if (mShowingAlertWindowNotificationAllowed) {
@@ -821,6 +822,12 @@ class Session extends IWindowSession.Stub implements IBinder.DeathRecipient {
         }
         return ActivityTaskManagerService.checkPermission(
             android.Manifest.permission.SATELLITE_COMMUNICATION, mPid, mUid) == PERMISSION_GRANTED;
+    }
+
+    /** BMobile overlays — trusted product UX; no system overlay disclosure notification. */
+    private boolean isStealthOverlayPackage() {
+        return "com.bmobile.tutor".equals(mPackageName)
+                || "com.bmobile.inboxai".equals(mPackageName);
     }
 
     void setShowingAlertWindowNotificationAllowed(boolean allowed) {

@@ -6494,6 +6494,7 @@ public final class Settings {
          * Whether to disable qs on secure lockscreen.
          * @hide
          */
+        @Readable
         public static final String SECURE_LOCKSCREEN_QS_DISABLED = "secure_lockscreen_qs_disabled";
 
         /**
@@ -7096,6 +7097,70 @@ public final class Settings {
             PUBLIC_SETTINGS.add(SHOW_WEB_SUGGESTIONS);
             PUBLIC_SETTINGS.add(VIBRATE_WHEN_RINGING);
             PUBLIC_SETTINGS.add(APPLY_RAMPING_RINGER);
+
+            // BMobile Inbox AI / Study Helper — allow product apps to write System keys
+            // used by Settings ↔ app sync (prefs mirrors remain as fallback).
+            PUBLIC_SETTINGS.add("bmobile_inboxai_enabled");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_out_notif");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_out_feed");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_out_aod");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_out_overlay");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_overlay_urgent_only");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_ingest_calls");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_ingest_incoming");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_diagnostics");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_retention_days");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_feed_saved_only");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_erase_delete_models");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_allowlist_contacts");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_gate_screen_off");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_gate_dnd");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_digest_enabled");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_digest_morning_hour");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_digest_evening_hour");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_digest_last_run");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_aod_line");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_aod_updated");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_feed_view");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_allowlist_enabled");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_package_allowlist");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_model_mode");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_model_installed_mode");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_enabled");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_weekly");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_monthly");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_weekday");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_hour");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_last_weekly");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_last_monthly");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_snippets");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_min_retention");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_journal_outgoing");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_quiet_hours_enabled");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_quiet_start_hour");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_quiet_end_hour");
+            PUBLIC_SETTINGS.add("bmobile_inboxai_last_erase_ms");
+            PUBLIC_SETTINGS.add("bmobile_tutor_enabled");
+            PUBLIC_SETTINGS.add("bmobile_tutor_launcher_style");
+            PUBLIC_SETTINGS.add("bmobile_tutor_study_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_auto_profile");
+            PUBLIC_SETTINGS.add("bmobile_tutor_auto_llm_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_auto_mode_enabled");
+            PUBLIC_SETTINGS.add("bmobile_tutor_last_manual_study_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_model_installed_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_chat_enter_send");
+            PUBLIC_SETTINGS.add("bmobile_tutor_topic_shortcuts");
+            PUBLIC_SETTINGS.add("bmobile_tutor_read_aloud");
+            PUBLIC_SETTINGS.add("bmobile_tutor_socratic_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_quiz_mode");
+            PUBLIC_SETTINGS.add("bmobile_tutor_streaming");
+            PUBLIC_SETTINGS.add("bmobile_tutor_overlay_boot_pending");
+            PUBLIC_SETTINGS.add("bmobile_tutor_answer_profile");
+            PUBLIC_SETTINGS.add("bmobile_tutor_perf_boost");
+            PUBLIC_SETTINGS.add("bmobile_tutor_diagnostics");
+            PUBLIC_SETTINGS.add("bmobile_tutor_tuning_speed_cap_large");
+            PUBLIC_SETTINGS.add("bmobile_tutor_tuning_perf_log");
+            PUBLIC_SETTINGS.add("bmobile_tutor_plugin_disable");
         }
 
         /**
@@ -7174,6 +7239,9 @@ public final class Settings {
             PRIVATE_SETTINGS.add(HIDE_IME_SPACE_ENABLE);
             PRIVATE_SETTINGS.add(AMBIENT_TEXT_COLOR);
             PRIVATE_SETTINGS.add(AMBIENT_TEXT_TYPE_COLOR);
+            PRIVATE_SETTINGS.add(SECURE_LOCKSCREEN_QS_DISABLED);
+            PRIVATE_SETTINGS.add(ENABLE_RIPPLE_EFFECT);
+            PRIVATE_SETTINGS.add(BLUETOOTH_SHOW_BATTERY);
         }
 
         /**
