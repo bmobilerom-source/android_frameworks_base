@@ -336,7 +336,7 @@ class ZenModeEventLogger {
                 // (Note that, in theory, a policy diff is impossible since we don't merge the
                 // policies of INTERRUPTION_FILTER_ALL rules; this is a "just in case" check).
                 if (hasPolicyDiff() || hasChannelsBypassingDiff()) {
-                    Log.wtf(TAG, "Detected policy diff even though DND is OFF and not toggled");
+                    Log.w(TAG, "Detected policy diff even though DND is OFF and not toggled");
                 }
                 return ZenStateChangedEvent.DND_ACTIVE_RULES_CHANGED;
             }

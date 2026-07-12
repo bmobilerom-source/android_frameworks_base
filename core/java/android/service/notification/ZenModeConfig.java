@@ -401,6 +401,9 @@ public class ZenModeConfig implements Parcelable {
                 allowPriorityChannels = source.readBoolean();
             }
         }
+        if (Flags.modesUi()) {
+            ensureManualZenRule();
+        }
     }
 
     public static ZenPolicy getDefaultZenPolicy() {
@@ -453,7 +456,8 @@ public class ZenModeConfig implements Parcelable {
             : List.of(EVERY_NIGHT_DEFAULT_RULE_ID, EVENTS_OBSOLETE_RULE_ID);
     }
 
-    void ensureManualZenRule() {
+    /** Ensures {@link #manualRule} exists when {@link android.app.Flags#modesUi()} is enabled. */
+    public void ensureManualZenRule() {
         if (manualRule == null) {
             final ZenRule newRule = new ZenRule();
             newRule.type = AutomaticZenRule.TYPE_OTHER;

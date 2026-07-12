@@ -1705,6 +1705,7 @@ public class ZenModeHelper {
                     + " setRingerMode=" + setRingerMode);
             newConfig = config.copy();
             if (Flags.modesUi()) {
+                newConfig.ensureManualZenRule();
                 newConfig.manualRule.enabler = caller;
                 newConfig.manualRule.conditionId = conditionId != null ? conditionId : Uri.EMPTY;
                 newConfig.manualRule.pkg = PACKAGE_ANDROID;
@@ -1760,6 +1761,7 @@ public class ZenModeHelper {
                     + " reason=" + reason
                     + " callingUid=" + callingUid);
             newConfig = config.copy();
+            newConfig.ensureManualZenRule();
 
             newConfig.manualRule.pkg = PACKAGE_ANDROID;
             newConfig.manualRule.zenDeviceEffects = deviceEffects;
@@ -2148,7 +2150,8 @@ public class ZenModeHelper {
             mConditions.evaluateConfig(config, triggeringComponent, true /*processSubscriptions*/);
             return true;
         } catch (SecurityException e) {
-            Log.wtf(TAG, "Invalid rule in config", e);
+            // Recoverable config error — must not kill system_server (Rescue Party).
+            Slog.e(TAG, "Invalid rule in config; rejecting update", e);
             return false;
         } finally {
             Binder.restoreCallingIdentity(identity);
@@ -2307,7 +2310,7 @@ public class ZenModeHelper {
                     // inherits the device default settings as stored in mDefaultConfig. While the
                     // rule's policy fields should be set upon creation, this is a fallback to
                     // catch any that may have fallen through the cracks.
-                    Log.wtf(TAG, "active automatic rule found with no specified policy: " + rule);
+                    Slog.w(TAG, "active automatic rule found with no specified policy: " + rule);
                     policy.apply(Flags.modesUi()
                             ? mDefaultConfig.getZenPolicy() : config.getZenPolicy());
                 }
@@ -2382,7 +2385,11 @@ public class ZenModeHelper {
             effects = mConsolidatedDeviceEffects;
         }
         if (applier != null) {
-            applier.apply(effects, source);
+            try {
+                applier.apply(effects, source);
+            } catch (RuntimeException e) {
+                Slog.e(TAG, "Failed to apply consolidated zen device effects", e);
+            }
         }
     }
 

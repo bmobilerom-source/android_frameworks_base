@@ -83,7 +83,7 @@ public final class SystemZenRules {
             rule.triggerDescription = getTriggerDescriptionForScheduleEvent(context, eventInfo);
             return;
         }
-        Log.wtf(TAG, "Couldn't determine type of system-owned ZenRule " + rule);
+        Log.w(TAG, "Couldn't determine type of system-owned ZenRule " + rule);
     }
 
     /**
@@ -103,7 +103,7 @@ public final class SystemZenRules {
             return updateTriggerDescription(rule,
                     getTriggerDescriptionForScheduleEvent(context, eventInfo));
         }
-        Log.wtf(TAG, "Couldn't determine type of system-owned ZenRule " + rule);
+        Log.w(TAG, "Couldn't determine type of system-owned ZenRule " + rule);
         return false;
     }
 
