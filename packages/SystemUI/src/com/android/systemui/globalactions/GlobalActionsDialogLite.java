@@ -1656,12 +1656,21 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
+            final boolean enable = Settings.System.getInt(mContext.getContentResolver(),
+                    Settings.System.ON_THE_GO_ENABLED, 0) != 1;
+            Settings.System.putInt(mContext.getContentResolver(),
+                    Settings.System.ON_THE_GO_ENABLED, enable ? 1 : 0);
+
             ComponentName cn = new ComponentName("com.android.systemui",
                     "com.android.systemui.epic.onthego.OnTheGoService");
             Intent onTheGoIntent = new Intent();
             onTheGoIntent.setComponent(cn);
-            onTheGoIntent.setAction("start");
-            mContext.startService(onTheGoIntent);
+            onTheGoIntent.setAction(enable ? "start" : "stop");
+            try {
+                mContext.startForegroundService(onTheGoIntent);
+            } catch (RuntimeException e) {
+                mContext.startService(onTheGoIntent);
+            }
         }
 
         @Override

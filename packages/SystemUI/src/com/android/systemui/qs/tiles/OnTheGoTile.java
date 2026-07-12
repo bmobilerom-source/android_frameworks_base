@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.service.quicksettings.Tile;
 
 import androidx.annotation.Nullable;
@@ -27,7 +28,6 @@ import androidx.annotation.Nullable;
 import com.android.systemui.animation.Expandable;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
-import com.android.systemui.epic.onthego.OnTheGoService;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
 import com.android.systemui.plugins.qs.QSTile.BooleanState;
@@ -41,7 +41,6 @@ import com.android.systemui.res.R.drawable;
 
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
-import com.android.internal.util.epic.OnTheGoUtils;
 
 import javax.inject.Inject;
 
@@ -51,7 +50,6 @@ public class OnTheGoTile extends QSTileImpl<BooleanState> {
     public static final String TILE_SPEC = "onthego";
 
     private final Icon mIcon = ResourceIcon.get(drawable.ic_qs_onthego);
-    private boolean mIsEnabled;
 
     @Inject
     public OnTheGoTile(
@@ -67,14 +65,12 @@ public class OnTheGoTile extends QSTileImpl<BooleanState> {
     ) {
         super(host, uiEventLogger, backgroundLooper, mainHandler, falsingManager, metricsLogger,
                 statusBarStateController, activityStarter, qsLogger);
-
-        mIsEnabled = isOnTheGoEnabled();
     }
 
     @Override
     public BooleanState newTileState() {
         BooleanState state = new BooleanState();
-        state.handlesLongClick = false;
+        state.handlesLongClick = true;
         return state;
     }
 
@@ -85,29 +81,31 @@ public class OnTheGoTile extends QSTileImpl<BooleanState> {
 
     @Override
     public Intent getLongClickIntent() {
-        return null;
+        return new Intent("android.settings.SYSTEM_SETTINGS_ONTHEGO");
     }
 
     @Override
     protected void handleClick(@Nullable Expandable expandable) {
+        final boolean enable = !isOnTheGoEnabled();
+        Settings.System.putInt(mContext.getContentResolver(),
+                Settings.System.ON_THE_GO_ENABLED, enable ? 1 : 0);
+
         ComponentName cn = new ComponentName("com.android.systemui",
                 "com.android.systemui.epic.onthego.OnTheGoService");
         Intent startIntent = new Intent();
         startIntent.setComponent(cn);
-        if (isOnTheGoEnabled()) {
-            startIntent.setAction("stop");
-            mIsEnabled = false;
-        } else {
-            startIntent.setAction("start");
-            mIsEnabled = true;
+        startIntent.setAction(enable ? "start" : "stop");
+        try {
+            mContext.startForegroundService(startIntent);
+        } catch (RuntimeException e) {
+            mContext.startService(startIntent);
         }
-        mContext.startService(startIntent);
         refreshState();
     }
 
     protected boolean isOnTheGoEnabled() {
-        String service = OnTheGoService.class.getName();
-        return OnTheGoUtils.isServiceRunning(mContext, service);
+        return Settings.System.getInt(mContext.getContentResolver(),
+                Settings.System.ON_THE_GO_ENABLED, 0) == 1;
     }
 
     @Override
@@ -117,7 +115,7 @@ public class OnTheGoTile extends QSTileImpl<BooleanState> {
 
     @Override
     protected void handleUpdateState(BooleanState state, Object arg) {
-        state.value = mIsEnabled;
+        state.value = isOnTheGoEnabled();
         state.state = state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         state.label = mContext.getString(R.string.global_action_onthego);
         state.icon = mIcon;

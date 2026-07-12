@@ -61,13 +61,21 @@ public class OnTheGoObserver extends ContentObserver {
             serviceIntent.setComponent(ONTHEGO_SERVICE);
             
             if (enabled == 1) {
-                serviceIntent.setAction("start");
+                serviceIntent.setAction(OnTheGoService.ACTION_START);
                 Log.d(TAG, "Starting OnTheGo service via observer");
-                mContext.startService(serviceIntent);
+                try {
+                    mContext.startForegroundService(serviceIntent);
+                } catch (Exception e) {
+                    mContext.startService(serviceIntent);
+                }
             } else {
-                serviceIntent.setAction("stop");
+                serviceIntent.setAction(OnTheGoService.ACTION_STOP);
                 Log.d(TAG, "Stopping OnTheGo service via observer");
-                mContext.startService(serviceIntent);
+                try {
+                    mContext.startForegroundService(serviceIntent);
+                } catch (Exception e) {
+                    mContext.startService(serviceIntent);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Error in OnTheGoObserver: " + e.getMessage(), e);

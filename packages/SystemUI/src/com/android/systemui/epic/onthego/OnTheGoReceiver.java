@@ -20,14 +20,13 @@ import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.database.ContentObserver;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 
 /**
- * Broadcast receiver to handle OnTheGo service control from Settings
+ * Broadcast receiver to handle OnTheGo service control from Settings.
+ * Starts/stops via {@link Context#startForegroundService} so Android 14+
+ * keeps the {@code :onthego} process alive with an FGS notification.
  */
 public class OnTheGoReceiver extends BroadcastReceiver {
 
@@ -38,57 +37,39 @@ public class OnTheGoReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent.getAction();
-        Log.e(TAG, "========================================");
-        Log.e(TAG, "OnTheGoReceiver: Received broadcast!");
-        Log.e(TAG, "Action: " + action);
-        Log.e(TAG, "Package: " + intent.getPackage());
-        Log.e(TAG, "========================================");
+        final String action = intent != null ? intent.getAction() : null;
+        Log.i(TAG, "OnTheGoReceiver action=" + action);
 
-        if ("com.android.systemui.epic.onthego.START".equals(action)) {
-            Log.e(TAG, "Processing START request...");
-            startOnTheGoService(context);
-        } else if ("com.android.systemui.epic.onthego.STOP".equals(action)) {
-            Log.e(TAG, "Processing STOP request...");
-            stopOnTheGoService(context);
+        if (OnTheGoService.ACTION_BROADCAST_START.equals(action)) {
+            Settings.System.putInt(context.getContentResolver(),
+                    Settings.System.ON_THE_GO_ENABLED, 1);
+            dispatchService(context, OnTheGoService.ACTION_START);
+        } else if (OnTheGoService.ACTION_BROADCAST_STOP.equals(action)) {
+            Settings.System.putInt(context.getContentResolver(),
+                    Settings.System.ON_THE_GO_ENABLED, 0);
+            dispatchService(context, OnTheGoService.ACTION_STOP);
         } else {
-            Log.e(TAG, "Unknown action: " + action);
+            Log.w(TAG, "Unknown action: " + action);
         }
     }
 
-    private void startOnTheGoService(Context context) {
+    private void dispatchService(Context context, String serviceAction) {
         try {
-            Log.e(TAG, "Creating service intent to START OnTheGo");
             Intent serviceIntent = new Intent();
             serviceIntent.setComponent(ONTHEGO_SERVICE);
-            serviceIntent.setAction("start");
-            Log.e(TAG, "Calling startService() with component: " + ONTHEGO_SERVICE);
-            ComponentName result = context.startService(serviceIntent);
-            if (result != null) {
-                Log.e(TAG, "✓ Successfully started OnTheGo service: " + result);
-            } else {
-                Log.e(TAG, "⚠️ startService returned null");
-            }
+            serviceIntent.setAction(serviceAction);
+            ComponentName result = context.startForegroundService(serviceIntent);
+            Log.i(TAG, "startForegroundService action=" + serviceAction + " result=" + result);
         } catch (Exception e) {
-            Log.e(TAG, "✗ ERROR starting OnTheGo service: " + e.getMessage(), e);
-        }
-    }
-
-    private void stopOnTheGoService(Context context) {
-        try {
-            Log.e(TAG, "Creating service intent to STOP OnTheGo");
-            Intent serviceIntent = new Intent();
-            serviceIntent.setComponent(ONTHEGO_SERVICE);
-            serviceIntent.setAction("stop");
-            Log.e(TAG, "Calling startService() with component: " + ONTHEGO_SERVICE);
-            ComponentName result = context.startService(serviceIntent);
-            if (result != null) {
-                Log.e(TAG, "✓ Successfully stopped OnTheGo service: " + result);
-            } else {
-                Log.e(TAG, "⚠️ startService returned null");
+            Log.e(TAG, "startForegroundService failed action=" + serviceAction, e);
+            try {
+                Intent fallback = new Intent();
+                fallback.setComponent(ONTHEGO_SERVICE);
+                fallback.setAction(serviceAction);
+                context.startService(fallback);
+            } catch (Exception e2) {
+                Log.e(TAG, "startService fallback failed", e2);
             }
-        } catch (Exception e) {
-            Log.e(TAG, "✗ ERROR stopping OnTheGo service: " + e.getMessage(), e);
         }
     }
 }

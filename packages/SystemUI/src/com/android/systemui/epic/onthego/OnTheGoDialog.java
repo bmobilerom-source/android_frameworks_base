@@ -158,6 +158,7 @@ public class OnTheGoDialog extends Dialog {
     private void sendAlphaBroadcast(String i) {
         final float value = (Float.parseFloat(i) / 100);
         final Intent alphaBroadcast = new Intent();
+        alphaBroadcast.setPackage(mContext.getPackageName());
         alphaBroadcast.setAction(OnTheGoService.ACTION_TOGGLE_ALPHA);
         alphaBroadcast.putExtra(OnTheGoService.EXTRA_ALPHA, value);
         mContext.sendBroadcast(alphaBroadcast);
@@ -165,6 +166,7 @@ public class OnTheGoDialog extends Dialog {
 
     private void sendCameraBroadcast() {
         final Intent cameraBroadcast = new Intent();
+        cameraBroadcast.setPackage(mContext.getPackageName());
         cameraBroadcast.setAction(OnTheGoService.ACTION_TOGGLE_CAMERA);
         mContext.sendBroadcast(cameraBroadcast);
     }

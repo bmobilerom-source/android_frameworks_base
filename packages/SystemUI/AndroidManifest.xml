@@ -541,7 +541,8 @@
         <!-- started from PhoneWindowManager or Settings -->
         <service android:name=".epic.onthego.OnTheGoService"
             android:process=":onthego"
-            android:exported="true" />
+            android:exported="true"
+            android:foregroundServiceType="systemExempted" />
 
         <!-- OnTheGo broadcast receiver -->
         <receiver android:name=".epic.onthego.OnTheGoReceiver"

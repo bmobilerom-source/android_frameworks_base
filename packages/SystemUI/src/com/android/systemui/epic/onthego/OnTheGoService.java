@@ -27,6 +27,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
 import android.content.res.Resources;
 import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
@@ -46,37 +47,50 @@ import com.android.internal.util.epic.OnTheGoUtils;
 
 import java.io.IOException;
 
+/**
+ * Camera underlay ("On-The-Go" / B-Mobile mode).
+ *
+ * Must run as a foreground service: without {@link #startForeground} Android 14+ kills the
+ * {@code :onthego} process, leaving a dead notification whose Stop/Options actions never connect.
+ */
 public class OnTheGoService extends Service {
 
-    private static final String  TAG   = "OnTheGoService";
+    private static final String TAG = "OnTheGoService";
     private static final boolean DEBUG = true;
 
     private static final int ONTHEGO_NOTIFICATION_ID = 81333378;
     private static final String ONTHEGO_CHANNEL_ID = "onthego_notif";
 
-    public static final String ACTION_START          = "start";
-    public static final String ACTION_STOP           = "stop";
-    public static final String ACTION_TOGGLE_ALPHA   = "toggle_alpha";
-    public static final String ACTION_TOGGLE_CAMERA  = "toggle_camera";
+    public static final String ACTION_START = "start";
+    public static final String ACTION_STOP = "stop";
+    public static final String ACTION_TOGGLE_ALPHA = "toggle_alpha";
+    public static final String ACTION_TOGGLE_CAMERA = "toggle_camera";
     public static final String ACTION_TOGGLE_OPTIONS = "toggle_options";
     public static final String ACTION_BROADCAST_START = "com.android.systemui.epic.onthego.START";
-    public static final String ACTION_BROADCAST_STOP  = "com.android.systemui.epic.onthego.STOP";
-    public static final String EXTRA_ALPHA           = "extra_alpha";
+    public static final String ACTION_BROADCAST_STOP = "com.android.systemui.epic.onthego.STOP";
+    public static final String EXTRA_ALPHA = "extra_alpha";
 
-    private static final int CAMERA_BACK  = 0;
+    private static final int CAMERA_BACK = 0;
     private static final int CAMERA_FRONT = 1;
 
     private static final int NOTIFICATION_STARTED = 0;
     private static final int NOTIFICATION_RESTART = 1;
-    private static final int NOTIFICATION_ERROR   = 2;
+    private static final int NOTIFICATION_ERROR = 2;
 
-    private final Handler mHandler       = new Handler();
-    private final Object  mRestartObject = new Object();
+    private static final int PI_STOP = 1001;
+    private static final int PI_OPTIONS = 1002;
+    private static final int PI_RESTART = 1003;
+    private static final int PI_CONTENT = 1004;
 
-    private FrameLayout         mOverlay;
-    private Camera              mCamera;
+    private final Handler mHandler = new Handler();
+    private final Object mRestartObject = new Object();
+
+    private FrameLayout mOverlay;
+    private Camera mCamera;
     private NotificationManager mNotificationManager;
-    private NotificationChannel mNotificationChannel;
+    private boolean mReceiversRegistered;
+    private boolean mOverlayActive;
+    private boolean mForegroundStarted;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -87,6 +101,10 @@ public class OnTheGoService extends Service {
     public void onCreate() {
         super.onCreate();
         logDebug("OnTheGoService onCreate");
+        mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        ensureNotificationChannel();
+        // Promote immediately so the process is not killed before onStartCommand finishes setup.
+        promoteToForeground(NOTIFICATION_STARTED);
     }
 
     @Override
@@ -94,34 +112,78 @@ public class OnTheGoService extends Service {
         super.onDestroy();
         unregisterReceivers();
         resetViews();
+        mForegroundStarted = false;
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        logDebug("onStartCommand called");
+        promoteToForeground(NOTIFICATION_STARTED);
+
+        if (!OnTheGoUtils.hasCamera(this)) {
+            logDebug("No camera — stopping");
+            updateNotification(NOTIFICATION_ERROR);
+            stopFully(/* clearEnabled= */ true);
+            return START_NOT_STICKY;
+        }
+
+        final String action = intent != null ? intent.getAction() : null;
+        if (action == null || action.isEmpty()) {
+            // Restart after process death / sticky delivery — restore if still enabled.
+            if (Settings.System.getInt(getContentResolver(),
+                    Settings.System.ON_THE_GO_ENABLED, 0) == 1) {
+                startOnTheGo();
+            } else {
+                stopFully(/* clearEnabled= */ false);
+            }
+            return START_STICKY;
+        }
+
+        logDebug("Action: " + action);
+        if (ACTION_START.equals(action)) {
+            startOnTheGo();
+        } else if (ACTION_STOP.equals(action)) {
+            stopFully(/* clearEnabled= */ true);
+        } else if (ACTION_TOGGLE_OPTIONS.equals(action)) {
+            if (!mOverlayActive) {
+                startOnTheGo();
+            }
+            try {
+                new OnTheGoDialog(this).show();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to show OnTheGo options dialog", e);
+            }
+        } else {
+            logDebug("Unknown action: " + action);
+        }
+
+        return START_STICKY;
     }
 
     private void registerReceivers() {
-        final IntentFilter alphaFilter = new IntentFilter(ACTION_TOGGLE_ALPHA);
-        registerReceiver(mAlphaReceiver, alphaFilter, Context.RECEIVER_EXPORTED);
-        final IntentFilter cameraFilter = new IntentFilter(ACTION_TOGGLE_CAMERA);
-        registerReceiver(mCameraReceiver, cameraFilter, Context.RECEIVER_EXPORTED);
-        
-        // Register broadcast receivers for Settings app
-        final IntentFilter startFilter = new IntentFilter(ACTION_BROADCAST_START);
-        registerReceiver(mStartReceiver, startFilter, Context.RECEIVER_NOT_EXPORTED);
-        final IntentFilter stopFilter = new IntentFilter(ACTION_BROADCAST_STOP);
-        registerReceiver(mStopReceiver, stopFilter, Context.RECEIVER_NOT_EXPORTED);
+        if (mReceiversRegistered) {
+            return;
+        }
+        registerReceiver(mAlphaReceiver, new IntentFilter(ACTION_TOGGLE_ALPHA),
+                Context.RECEIVER_EXPORTED);
+        registerReceiver(mCameraReceiver, new IntentFilter(ACTION_TOGGLE_CAMERA),
+                Context.RECEIVER_EXPORTED);
+        mReceiversRegistered = true;
     }
 
     private void unregisterReceivers() {
+        if (!mReceiversRegistered) {
+            return;
+        }
         try {
             unregisterReceiver(mAlphaReceiver);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+        }
         try {
             unregisterReceiver(mCameraReceiver);
-        } catch (Exception ignored) { }
-        try {
-            unregisterReceiver(mStartReceiver);
-        } catch (Exception ignored) { }
-        try {
-            unregisterReceiver(mStopReceiver);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+        }
+        mReceiversRegistered = false;
     }
 
     private final BroadcastReceiver mAlphaReceiver = new BroadcastReceiver() {
@@ -136,96 +198,63 @@ public class OnTheGoService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             synchronized (mRestartObject) {
-                final ContentResolver resolver = getContentResolver();
-                final boolean restartService = Settings.System.getInt(resolver,
+                final boolean restartService = Settings.System.getInt(getContentResolver(),
                         Settings.System.ON_THE_GO_SERVICE_RESTART, 0) == 1;
                 if (restartService) {
                     restartOnTheGo();
                 } else {
-                    stopOnTheGo(true);
+                    // Camera flip without auto-restart: tear down overlay but keep FGS + restart UI.
+                    resetViews();
+                    mOverlayActive = false;
+                    updateNotification(NOTIFICATION_RESTART);
                 }
             }
         }
     };
 
-    private final BroadcastReceiver mStartReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            logDebug("Received START broadcast from Settings");
-            startOnTheGo();
-        }
-    };
-
-    private final BroadcastReceiver mStopReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            logDebug("Received STOP broadcast from Settings");
-            stopOnTheGo(false);
-        }
-    };
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        logDebug("onStartCommand called");
-
-        if (intent == null || !OnTheGoUtils.hasCamera(this)) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-
-        final String action = intent.getAction();
-
-        if (action != null && !action.isEmpty()) {
-            logDebug("Action: " + action);
-            if (action.equals(ACTION_START)) {
-                startOnTheGo();
-            } else if (action.equals(ACTION_STOP)) {
-                stopOnTheGo(false);
-            } else if (action.equals(ACTION_TOGGLE_OPTIONS)) {
-                new OnTheGoDialog(this).show();
-            }
-        } else {
-            logDebug("Action is NULL or EMPTY!");
-            stopSelf();
-        }
-
-        return START_NOT_STICKY;
-    }
-
     private void startOnTheGo() {
-        if (mNotificationManager != null) {
-            logDebug("Starting while active, stopping.");
-            stopOnTheGo(false);
+        if (mOverlayActive) {
+            logDebug("OnTheGo already active, refreshing notification");
+            Settings.System.putInt(getContentResolver(), Settings.System.ON_THE_GO_ENABLED, 1);
+            updateNotification(NOTIFICATION_STARTED);
             return;
         }
 
-        resetViews();
         registerReceivers();
-        setupViews(false);
+        if (!setupViews(false)) {
+            updateNotification(NOTIFICATION_ERROR);
+            // Keep FGS briefly so user can tap Restart; do not clear enabled so Retry can work.
+            return;
+        }
 
-        createNotification(NOTIFICATION_STARTED);
+        mOverlayActive = true;
+        Settings.System.putInt(getContentResolver(), Settings.System.ON_THE_GO_ENABLED, 1);
+        updateNotification(NOTIFICATION_STARTED);
     }
 
-    private void stopOnTheGo(boolean shouldRestart) {
+    private void stopFully(boolean clearEnabled) {
         unregisterReceivers();
         resetViews();
+        mOverlayActive = false;
 
-        // Cancel notification
+        if (clearEnabled) {
+            Settings.System.putInt(getContentResolver(), Settings.System.ON_THE_GO_ENABLED, 0);
+        }
+
         if (mNotificationManager != null) {
+            try {
+                stopForeground(Service.STOP_FOREGROUND_REMOVE);
+            } catch (Exception ignored) {
+            }
             mNotificationManager.cancel(ONTHEGO_NOTIFICATION_ID);
-            mNotificationManager.deleteNotificationChannel(ONTHEGO_CHANNEL_ID);
-            mNotificationManager = null;
         }
-
-        if (shouldRestart) {
-            createNotification(NOTIFICATION_RESTART);
-        }
-
+        mForegroundStarted = false;
         stopSelf();
     }
 
     private void restartOnTheGo() {
         resetViews();
+        mOverlayActive = false;
         mHandler.removeCallbacks(mRestartRunnable);
         mHandler.postDelayed(mRestartRunnable, 750);
     }
@@ -234,23 +263,24 @@ public class OnTheGoService extends Service {
         @Override
         public void run() {
             synchronized (mRestartObject) {
-                setupViews(true);
+                if (setupViews(true)) {
+                    mOverlayActive = true;
+                    updateNotification(NOTIFICATION_STARTED);
+                } else {
+                    updateNotification(NOTIFICATION_ERROR);
+                }
             }
         }
     };
 
     private void toggleOnTheGoAlpha() {
         final float alpha = Settings.System.getFloat(getContentResolver(),
-                Settings.System.ON_THE_GO_ALPHA,
-                0.5f);
+                Settings.System.ON_THE_GO_ALPHA, 0.5f);
         toggleOnTheGoAlpha(alpha);
     }
 
     private void toggleOnTheGoAlpha(float alpha) {
-        Settings.System.putFloat(getContentResolver(),
-                Settings.System.ON_THE_GO_ALPHA,
-                alpha);
-
+        Settings.System.putFloat(getContentResolver(), Settings.System.ON_THE_GO_ALPHA, alpha);
         if (mOverlay != null) {
             mOverlay.setAlpha(alpha);
         }
@@ -265,44 +295,44 @@ public class OnTheGoService extends Service {
         }
 
         switch (type) {
-            // Get hold of the back facing camera
             default:
             case CAMERA_BACK:
                 mCamera = Camera.open(0);
                 break;
-            // Get hold of the front facing camera
             case CAMERA_FRONT:
                 final Camera.CameraInfo cameraInfo = new Camera.CameraInfo();
                 final int cameraCount = Camera.getNumberOfCameras();
-
                 for (int camIdx = 0; camIdx < cameraCount; camIdx++) {
                     Camera.getCameraInfo(camIdx, cameraInfo);
                     if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) {
                         mCamera = Camera.open(camIdx);
+                        break;
                     }
+                }
+                if (mCamera == null) {
+                    mCamera = Camera.open(0);
                 }
                 break;
         }
     }
 
-    private void setupViews(final boolean isRestarting) {
-        logDebug("Setup Views, restarting: " + (isRestarting ? "true" : "false"));
+    /** @return true if overlay is showing */
+    private boolean setupViews(final boolean isRestarting) {
+        logDebug("Setup Views, restarting: " + isRestarting);
 
         final int cameraType = Settings.System.getInt(getContentResolver(),
-                Settings.System.ON_THE_GO_CAMERA,
-                0);
+                Settings.System.ON_THE_GO_CAMERA, 0);
 
         try {
             getCameraInstance(cameraType);
         } catch (Exception exc) {
-            // Well, you cant have all in this life..
-            logDebug("Exception: " + exc.getMessage());
-            createNotification(NOTIFICATION_ERROR);
-            stopOnTheGo(true);
+            logDebug("Camera open failed: " + exc.getMessage());
+            releaseCamera();
+            return false;
         }
 
-        final TextureView mTextureView = new TextureView(this);
-        mTextureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+        final TextureView textureView = new TextureView(this);
+        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int i, int i2) {
                 try {
@@ -311,8 +341,8 @@ public class OnTheGoService extends Service {
                         mCamera.setPreviewTexture(surfaceTexture);
                         mCamera.startPreview();
                     }
-                } catch (IOException io) {
-                    logDebug("IOException: " + io.getMessage());
+                } catch (IOException | RuntimeException io) {
+                    logDebug("Preview failed: " + io.getMessage());
                 }
             }
 
@@ -327,105 +357,158 @@ public class OnTheGoService extends Service {
             }
 
             @Override
-            public void onSurfaceTextureUpdated(SurfaceTexture surfaceTexture) { }
+            public void onSurfaceTextureUpdated(SurfaceTexture surfaceTexture) {
+            }
         });
 
         mOverlay = new FrameLayout(this);
         mOverlay.setLayoutParams(new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT)
-        );
-        mOverlay.addView(mTextureView);
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        mOverlay.addView(textureView);
 
-        final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        final WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
-                        WindowManager.LayoutParams.FLAG_FULLSCREEN |
-                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED |
-                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION |
-                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS,
-                PixelFormat.TRANSLUCENT
-        );
-        wm.addView(mOverlay, params);
+        try {
+            final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            final WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            params.privateFlags |= WindowManager.LayoutParams.SYSTEM_FLAG_SHOW_FOR_ALL_USERS;
+            wm.addView(mOverlay, params);
+        } catch (RuntimeException e) {
+            logDebug("addView failed: " + e.getMessage());
+            releaseCamera();
+            mOverlay = null;
+            return false;
+        }
 
         toggleOnTheGoAlpha();
+        return true;
     }
 
     private void resetViews() {
         releaseCamera();
         final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (mOverlay != null) {
-            mOverlay.removeAllViews();
-            wm.removeView(mOverlay);
+            try {
+                wm.removeView(mOverlay);
+            } catch (RuntimeException ignored) {
+            }
             mOverlay = null;
         }
     }
 
     private void releaseCamera() {
         if (mCamera != null) {
-            mCamera.stopPreview();
-            mCamera.release();
+            try {
+                mCamera.stopPreview();
+            } catch (RuntimeException ignored) {
+            }
+            try {
+                mCamera.release();
+            } catch (RuntimeException ignored) {
+            }
             mCamera = null;
         }
     }
 
-    private void createNotification(final int type) {
+    private void ensureNotificationChannel() {
+        if (mNotificationManager == null) {
+            return;
+        }
+        final NotificationChannel channel = new NotificationChannel(
+                ONTHEGO_CHANNEL_ID,
+                getResources().getString(R.string.onthego_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setShowBadge(false);
+        channel.setSound(null, null);
+        mNotificationManager.createNotificationChannel(channel);
+    }
+
+    private void promoteToForeground(int type) {
+        final Notification notification = buildNotification(type);
+        try {
+            startForeground(ONTHEGO_NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+        } catch (Throwable t) {
+            // Older / alternate builds may not accept the type argument.
+            logDebug("startForeground(typed) failed, falling back: " + t.getMessage());
+            startForeground(ONTHEGO_NOTIFICATION_ID, notification);
+        }
+        mForegroundStarted = true;
+    }
+
+    private void updateNotification(int type) {
+        if (!mForegroundStarted) {
+            promoteToForeground(type);
+            return;
+        }
+        if (mNotificationManager != null) {
+            mNotificationManager.notify(ONTHEGO_NOTIFICATION_ID, buildNotification(type));
+        }
+    }
+
+    private Notification buildNotification(final int type) {
         final Resources r = getResources();
+        final boolean restartUi = type == NOTIFICATION_RESTART || type == NOTIFICATION_ERROR;
+
         final Notification.Builder builder = new Notification.Builder(this, ONTHEGO_CHANNEL_ID)
-                .setTicker(r.getString(
-                        (type == 1 ? R.string.onthego_notif_camera_changed :
-                                (type == 2 ? R.string.onthego_notif_error
-                                        : R.string.onthego_notif_ticker))
-                ))
+                .setSmallIcon(R.drawable.ic_lock_onthego)
                 .setContentTitle(r.getString(
-                        (type == 1 ? R.string.onthego_notif_camera_changed :
-                                (type == 2 ? R.string.onthego_notif_error
+                        type == NOTIFICATION_RESTART ? R.string.onthego_notif_camera_changed
+                                : type == NOTIFICATION_ERROR ? R.string.onthego_notif_error
                                         : R.string.onthego_notif_title))
-                ))
-                .setSmallIcon(com.android.systemui.res.R.drawable.ic_lock_onthego)
-                .setWhen(System.currentTimeMillis())
-                .setOngoing(!(type == 1 || type == 2));
+                .setContentText(r.getString(
+                        type == NOTIFICATION_RESTART ? R.string.onthego_notif_camera_changed
+                                : type == NOTIFICATION_ERROR ? R.string.onthego_notif_error
+                                        : R.string.onthego_notif_ticker))
+                .setOngoing(!restartUi)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
 
-        if (type == 1 || type == 2) {
-            final ComponentName cn = new ComponentName("com.android.systemui",
-                    "com.android.systemui.epic.onthego.OnTheGoService");
-            final Intent startIntent = new Intent();
-            startIntent.setComponent(cn);
-            startIntent.setAction(ACTION_START);
-            final PendingIntent startPendIntent = PendingIntent.getService(this, 0, startIntent,
+        final ComponentName cn = new ComponentName(this, OnTheGoService.class);
+
+        if (restartUi) {
+            final Intent startIntent = new Intent().setComponent(cn).setAction(ACTION_START);
+            final PendingIntent startPendIntent = PendingIntent.getService(this, PI_RESTART,
+                    startIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-            builder.addAction(com.android.internal.R.drawable.ic_media_play,
-                    r.getString(R.string.onthego_notif_restart), startPendIntent);
+            builder.addAction(0, r.getString(R.string.onthego_notif_restart), startPendIntent);
+            builder.setContentIntent(startPendIntent);
         } else {
-            final Intent stopIntent = new Intent(this, OnTheGoService.class)
-                    .setAction(OnTheGoService.ACTION_STOP);
-            final PendingIntent stopPendIntent = PendingIntent.getService(this, 0, stopIntent,
+            final Intent stopIntent = new Intent().setComponent(cn).setAction(ACTION_STOP);
+            final PendingIntent stopPendIntent = PendingIntent.getService(this, PI_STOP, stopIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-            final Intent optionsIntent = new Intent(this, OnTheGoService.class)
-                    .setAction(OnTheGoService.ACTION_TOGGLE_OPTIONS);
-            final PendingIntent optionsPendIntent = PendingIntent.getService(this, 0, optionsIntent,
+            final Intent optionsIntent = new Intent().setComponent(cn)
+                    .setAction(ACTION_TOGGLE_OPTIONS);
+            final PendingIntent optionsPendIntent = PendingIntent.getService(this, PI_OPTIONS,
+                    optionsIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-            builder
-                    .addAction(com.android.internal.R.drawable.ic_media_stop,
-                            r.getString(R.string.onthego_notif_stop), stopPendIntent)
-                    .addAction(com.android.internal.R.drawable.ic_text_dot,
-                            r.getString(R.string.onthego_notif_options), optionsPendIntent);
+            final Intent settingsIntent = new Intent(Intent.ACTION_MAIN)
+                    .setClassName("com.android.settings",
+                            "com.android.settings.Settings$OnTheGoModeActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            final PendingIntent contentIntent = PendingIntent.getActivity(this, PI_CONTENT,
+                    settingsIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            builder.setContentIntent(contentIntent)
+                    .addAction(0, r.getString(R.string.onthego_notif_stop), stopPendIntent)
+                    .addAction(0, r.getString(R.string.onthego_notif_options), optionsPendIntent);
         }
 
-        final Notification notif = builder.build();
-
-        mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        mNotificationChannel = new NotificationChannel(ONTHEGO_CHANNEL_ID,
-                r.getString(R.string.onthego_channel_name),
-                NotificationManager.IMPORTANCE_LOW);
-        mNotificationManager.createNotificationChannel(mNotificationChannel);
-
-        mNotificationManager.notify(ONTHEGO_NOTIFICATION_ID, notif);
+        return builder.build();
     }
 
     private void logDebug(String msg) {
