@@ -186,6 +186,10 @@ public class KeyguardPatternViewController
                 );
                 mLockPatternView.setDisplayMode(LockPatternView.DisplayMode.Wrong);
                 if (isValidPattern) {
+                    final int failsAfter = mLockPatternUtils.getCurrentFailedPasswordAttempts(userId)
+                            + 1;
+                    timeoutMs = com.android.internal.util.BmobileStrictPinLockout.adjustTimeoutMs(
+                            mView.getContext(), failsAfter, timeoutMs);
                     getKeyguardSecurityCallback().reportUnlockAttempt(userId, false, timeoutMs);
                     if (timeoutMs > 0) {
                         long deadline = mLockPatternUtils.setLockoutAttemptDeadline(

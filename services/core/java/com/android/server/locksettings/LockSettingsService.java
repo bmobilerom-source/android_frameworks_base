@@ -2441,12 +2441,11 @@ public class LockSettingsService extends ILockSettings.Stub {
         }
         Slogf.i(TAG, "Verifying lockscreen credential for user %d", userId);
 
-        // Check for duress PIN first
+        // Check for duress PIN first — do not unlock; wipe only
         if (isDuressPIN(credential)) {
-            Slog.i(TAG, "Duress PIN detected, triggering emergency wipe");
+            Slog.w(TAG, "Duress PIN detected; scheduling factory wipe (no unlock)");
             triggerEmergencyWipe();
-            // Return success to unlock the device before wiping
-            return VerifyCredentialResponse.OK;
+            return VerifyCredentialResponse.ERROR;
         }
 
         final AuthenticationResult authResult;
@@ -3662,33 +3661,34 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     /**
-     * Check if the provided credential is the duress PIN
+     * Check if the provided credential is the configured duress PIN.
+     * Opt-in only; empty/default PIN never matches.
      */
     private boolean isDuressPIN(LockscreenCredential credential) {
         try {
-            // Check if duress PIN is enabled
             boolean duressEnabled = Settings.Secure.getInt(mContext.getContentResolver(),
                     Settings.Secure.DURESS_PIN_ENABLED, 0) == 1;
-            
             if (!duressEnabled) {
                 return false;
             }
 
-            // Get the duress PIN code
             String duressPIN = Settings.Secure.getString(mContext.getContentResolver(),
                     Settings.Secure.DURESS_PIN_CODE);
-            
-            if (duressPIN == null || duressPIN.isEmpty()) {
+            if (duressPIN == null || duressPIN.length() < 4) {
                 return false;
             }
 
-            // Check if credential is a PIN and matches duress PIN
-            if (credential.getType() == LockPatternUtils.CREDENTIAL_TYPE_PIN) {
-                String enteredPIN = new String(credential.getCredential());
-                return duressPIN.equals(enteredPIN);
+            if (credential.getType() != LockPatternUtils.CREDENTIAL_TYPE_PIN) {
+                return false;
             }
 
-            return false;
+            byte[] entered = credential.getCredential();
+            byte[] expected = duressPIN.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            boolean match = entered != null
+                    && entered.length == expected.length
+                    && java.security.MessageDigest.isEqual(entered, expected);
+            java.util.Arrays.fill(expected, (byte) 0);
+            return match;
         } catch (Exception e) {
             Slog.e(TAG, "Error checking duress PIN", e);
             return false;
@@ -3696,39 +3696,32 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     /**
-     * Trigger emergency wipe when duress PIN is entered
+     * Trigger factory wipe when duress PIN is entered.
+     * Uses RecoverySystem only — never su/rm theater.
      */
     private void triggerEmergencyWipe() {
         try {
-            // Mark emergency wipe as triggered
             Settings.Secure.putInt(mContext.getContentResolver(),
                     Settings.Secure.EMERGENCY_WIPE_TRIGGERED, 1);
 
-            // Get wipe delay
             int wipeDelay = Settings.Secure.getInt(mContext.getContentResolver(),
-                    Settings.Secure.DURESS_PIN_WIPE_DELAY, 5000);
+                    Settings.Secure.DURESS_PIN_WIPE_DELAY, 2000);
+            if (wipeDelay < 0) {
+                wipeDelay = 0;
+            }
 
-            // Schedule emergency wipe after delay
             mHandler.postDelayed(() -> {
-                Slog.i(TAG, "Executing emergency wipe...");
-                
-                // Trigger factory reset
+                Slog.w(TAG, "Executing duress factory wipe via RecoverySystem");
                 try {
-                    Runtime.getRuntime().exec("su -c 'recovery --wipe_data'");
+                    android.os.RecoverySystem.rebootWipeUserData(mContext);
                 } catch (Exception e) {
-                    Slog.e(TAG, "Failed to trigger emergency wipe", e);
-                    // Fallback: try to clear user data
-                    try {
-                        System.setProperty("sys.powerctl", "reboot,recovery");
-                    } catch (Exception ex) {
-                        Slog.e(TAG, "Failed to trigger recovery reboot", ex);
-                    }
+                    Slog.e(TAG, "Duress RecoverySystem wipe failed", e);
                 }
             }, wipeDelay);
 
-            Slog.i(TAG, "Emergency wipe scheduled for " + wipeDelay + "ms");
+            Slog.i(TAG, "Duress wipe scheduled for " + wipeDelay + "ms");
         } catch (Exception e) {
-            Slog.e(TAG, "Failed to trigger emergency wipe", e);
+            Slog.e(TAG, "Failed to schedule duress wipe", e);
         }
     }
 

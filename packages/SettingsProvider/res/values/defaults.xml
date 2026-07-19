@@ -452,9 +452,9 @@
 
     <!-- Duress PIN and emergency wipe defaults -->
     <integer name="def_emergency_wipe_triggered">0</integer>
-    <integer name="def_duress_pin_wipe_delay">5000</integer>
-    <integer name="def_duress_pin_enabled">1</integer>
-    <string name="def_duress_pin_code" translatable="false">9119</string>
+    <integer name="def_duress_pin_wipe_delay">2000</integer>
+    <integer name="def_duress_pin_enabled">0</integer>
+    <string name="def_duress_pin_code" translatable="false"></string>
     
     <!-- Hidden apps list - pre-enabled with common system apps -->
     <string name="def_hidden_apps_list" translatable="false">com.android.providers.telephony,com.android.providers.calendar,com.android.providers.contacts,com.android.providers.downloads,com.android.providers.media,com.android.providers.userdictionary,com.android.providers.media.module,com.android.providers.partnerbookmarks</string>

@@ -4888,6 +4888,17 @@
         android:description="@string/permdesc_getPackageSize"
         android:protectionLevel="normal" />
 
+    <!-- Allows an application to spoof package signature for compatibility
+         (microG / restricted signature spoofing). Must remain signature|privileged
+         and allowlisted via privapp-permissions — see lineageos4microg guidance.
+         <p>Not for use by third-party applications.
+         @hide
+    -->
+    <permission android:name="android.permission.FAKE_PACKAGE_SIGNATURE"
+        android:label="@string/permlab_fakePackageSignature"
+        android:description="@string/permdesc_fakePackageSignature"
+        android:protectionLevel="signature|privileged" />
+
     <!-- @deprecated No longer useful, see
          {@link android.content.pm.PackageManager#addPackageToPreferred}
          for details. -->

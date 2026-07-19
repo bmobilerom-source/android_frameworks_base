@@ -12175,11 +12175,106 @@ public final class Settings {
         public static final String AUTO_REBOOT_ENABLED = "auto_reboot_enabled";
 
         /**
+         * BMobile Game Zone: use Game Hub as ROLE_HOME after reboot (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String GAME_ZONE_ENABLED = "game_zone_enabled";
+
+        /**
          * Auto-reboot delay in milliseconds
          * @hide
          */
         @Readable
         public static final String AUTO_REBOOT_DELAY = "auto_reboot_delay";
+
+        /**
+         * BMobile hardened device protection master switch (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_ADVANCED_PROTECTION =
+                "bmobile_advanced_protection";
+
+        /**
+         * Stricter PIN/password lockout table (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_STRICT_PIN_LOCKOUT =
+                "bmobile_ap_strict_pin_lockout";
+
+        /**
+         * Block install from unknown sources while protection is active (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_BLOCK_UNKNOWN_SOURCES =
+                "bmobile_ap_block_unknown_sources";
+
+        /**
+         * Restrict USB data when locked via Lineage Trust (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_USB_DATA_LOCKED =
+                "bmobile_ap_usb_data_locked";
+
+        /**
+         * Mirror of auto-reboot child under hardened protection (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_AUTO_REBOOT =
+                "bmobile_ap_auto_reboot";
+
+        /**
+         * Disable 2G radio access (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_DISABLE_2G =
+                "bmobile_ap_disable_2g";
+
+        /**
+         * Disable 3G radio access; LTE-only on non-5G devices (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_DISABLE_3G =
+                "bmobile_ap_disable_3g";
+
+        /**
+         * Block cross-user/profile loopback networking (0/1).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_BLOCK_PROFILE_LOOPBACK =
+                "bmobile_ap_block_profile_loopback";
+
+        /**
+         * Set to 1 after first-boot hardened-protection defaults have been applied.
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_DEFAULTS_INITIALIZED =
+                "bmobile_ap_defaults_initialized";
+
+        /**
+         * Saved allowed-network bitmask before 2G/3G disable (hex long as string).
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_SAVED_NETWORK_TYPES =
+                "bmobile_ap_saved_network_types";
+
+        /**
+         * Saved TRUST_RESTRICT_USB value before protection USB child enabled.
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_AP_SAVED_TRUST_USB =
+                "bmobile_ap_saved_trust_usb";
 
         /**
          * System-wide ad blocking enabled
@@ -13843,8 +13938,13 @@ public final class Settings {
          * Content in windows with {@link android.view.WindowManager.LayoutParams#FLAG_SECURE} will
          * appear in screenshots and recordings.
          *
+         * <p>Must be {@link Readable}: {@link android.view.Window#setFlags} reads this from every
+         * app process when applying {@code FLAG_SECURE}. Without {@code @Readable}, third-party
+         * apps crash on launch with SecurityException (S+).
+         *
          * @hide
          */
+        @Readable
         public static final String DISABLE_SECURE_WINDOWS = "disable_secure_windows";
 
         /** @hide */
