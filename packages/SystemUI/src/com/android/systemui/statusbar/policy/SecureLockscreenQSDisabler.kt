@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 AOSP-Krypton Project 
+ * Copyright (C) 2021 AOSP-Krypton Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,15 +22,23 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.UserHandle
 import android.provider.Settings.System.SECURE_LOCKSCREEN_QS_DISABLED
+import android.util.Log
 
-import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.statusbar.CommandQueue
-import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.util.settings.SystemSettings
 
 import javax.inject.Inject
 
+/**
+ * Applies [StatusBarManager.DISABLE2_QUICK_SETTINGS] while the lockscreen is showing and
+ * [SECURE_LOCKSCREEN_QS_DISABLED] is enabled.
+ *
+ * Blocks QS on any showing keyguard (PIN/pattern/password **or** swipe). The previous
+ * {@code !isUnlocked} check never fired without a secure credential because swipe lockscreens
+ * report {@code canDismissLockScreen() == true}.
+ */
 @SysUISingleton
 class SecureLockscreenQSDisabler @Inject constructor(
     private val context: Context,
@@ -40,33 +48,59 @@ class SecureLockscreenQSDisabler @Inject constructor(
     @Main handler: Handler,
 ) {
 
-    private var disableQSOnSecureLockscreen: Boolean = shouldDisableQS()
+    companion object {
+        private const val TAG = "SecureLockscreenQSDisabler"
+    }
+
+    private var disableQSOnLockscreen: Boolean = shouldDisableQS()
 
     init {
-        val settingsObserver = object: ContentObserver(handler) {
+        val settingsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
-                disableQSOnSecureLockscreen = shouldDisableQS()
+                disableQSOnLockscreen = shouldDisableQS()
+                Log.i(TAG, "setting changed enabled=$disableQSOnLockscreen")
                 recomputeDisableFlags()
             }
         }
-        systemSettings.registerContentObserverForUserSync(SECURE_LOCKSCREEN_QS_DISABLED,
-            settingsObserver, UserHandle.USER_ALL)
+        systemSettings.registerContentObserverForUserSync(
+            SECURE_LOCKSCREEN_QS_DISABLED,
+            settingsObserver,
+            UserHandle.USER_ALL
+        )
+
+        keyguardStateController.addCallback(object : KeyguardStateController.Callback {
+            override fun onUnlockedChanged() {
+                recomputeDisableFlags()
+            }
+
+            override fun onKeyguardShowingChanged() {
+                recomputeDisableFlags()
+            }
+        })
     }
 
     fun adjustDisableFlags(state2: Int): Int {
-        return if (disableQSOnSecureLockscreen &&
-                !keyguardStateController.isUnlocked()) {
+        return if (shouldBlockQsNow()) {
             state2 or StatusBarManager.DISABLE2_QUICK_SETTINGS
         } else {
             state2
         }
     }
 
+    private fun shouldBlockQsNow(): Boolean {
+        // Any visible lockscreen (secure or swipe). Occluded activities keep keyguard "showing"
+        // underneath — still block QS there so tiles aren't reachable over lock.
+        return disableQSOnLockscreen && keyguardStateController.isShowing
+    }
+
     private fun shouldDisableQS(): Boolean =
-        systemSettings.getIntForUser(SECURE_LOCKSCREEN_QS_DISABLED,
-            0, UserHandle.USER_CURRENT) == 1
+        systemSettings.getIntForUser(
+            SECURE_LOCKSCREEN_QS_DISABLED,
+            0,
+            UserHandle.USER_CURRENT
+        ) == 1
 
     private fun recomputeDisableFlags() {
-        commandQueue.recomputeDisableFlags(context.displayId, true /** animate */)
+        commandQueue.recomputeDisableFlags(context.displayId, true /* animate */)
     }
 }

@@ -24,6 +24,7 @@ import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.disableflags.DisableFlagsLogger
 import com.android.systemui.statusbar.disableflags.shared.model.DisableFlagsModel
 import com.android.systemui.statusbar.policy.RemoteInputQuickSettingsDisabler
+import com.android.systemui.statusbar.policy.SecureLockscreenQSDisabler
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
@@ -47,6 +48,7 @@ constructor(
     @DisplayId private val thisDisplayId: Int,
     @Application scope: CoroutineScope,
     remoteInputQuickSettingsDisabler: RemoteInputQuickSettingsDisabler,
+    secureLockscreenQSDisabler: SecureLockscreenQSDisabler,
     @DisableFlagsRepositoryLog private val logBuffer: LogBuffer,
     private val disableFlagsLogger: DisableFlagsLogger,
 ) : DisableFlagsRepository {
@@ -63,15 +65,14 @@ constructor(
                             if (displayId != thisDisplayId) {
                                 return
                             }
+                            var adjustedState2 =
+                                remoteInputQuickSettingsDisabler.adjustDisableFlags(state2)
+                            adjustedState2 =
+                                secureLockscreenQSDisabler.adjustDisableFlags(adjustedState2)
                             trySend(
                                 DisableFlagsModel(
                                     state1,
-                                    // Ideally, [RemoteInputQuickSettingsDisabler] should instead
-                                    // expose a flow that gets `combine`d with this [disableFlags]
-                                    // flow in a [DisableFlagsInteractor] or
-                                    // [QuickSettingsInteractor]-type class. However, that's out of
-                                    // scope for the CentralSurfaces removal project.
-                                    remoteInputQuickSettingsDisabler.adjustDisableFlags(state2),
+                                    adjustedState2,
                                     animate,
                                 )
                             )

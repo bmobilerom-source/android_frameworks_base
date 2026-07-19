@@ -36,9 +36,11 @@ import com.android.systemui.statusbar.disableflags.shared.model.DisableFlagsMode
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.RemoteInputQuickSettingsDisabler
 import com.android.systemui.statusbar.policy.ResourcesSplitShadeStateController
+import com.android.systemui.statusbar.policy.SecureLockscreenQSDisabler
 import com.android.systemui.util.mockito.any
 import com.android.systemui.util.mockito.argumentCaptor
 import com.android.systemui.util.mockito.mock
+import com.android.systemui.util.mockito.whenever
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -48,6 +50,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.verify
+import org.mockito.ArgumentMatchers.anyInt
 
 @SmallTest
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -66,17 +69,22 @@ class DisableFlagsRepositoryTest : SysuiTestCase() {
             ResourcesSplitShadeStateController(),
             configurationController,
         )
+    private val secureLockscreenQSDisabler: SecureLockscreenQSDisabler = mock()
     private val logBuffer = LogBufferFactory(DumpManager(), mock()).create("buffer", 10)
     private val disableFlagsLogger = DisableFlagsLogger()
 
     @Before
     fun setUp() {
+        whenever(secureLockscreenQSDisabler.adjustDisableFlags(anyInt())).thenAnswer { invocation ->
+            invocation.getArgument(0)
+        }
         underTest =
             DisableFlagsRepositoryImpl(
                 commandQueue,
                 DISPLAY_ID,
                 testScope.backgroundScope,
                 remoteInputQuickSettingsDisabler,
+                secureLockscreenQSDisabler,
                 logBuffer,
                 disableFlagsLogger,
             )
