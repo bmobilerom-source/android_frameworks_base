@@ -16,6 +16,7 @@
 
 package com.android.internal.statusbar;
 
+import android.app.BmobileAlerterRequest;
 import android.app.ITransientNotificationCallback;
 import android.content.ComponentName;
 import android.graphics.drawable.Icon;
@@ -271,6 +272,12 @@ oneway interface IStatusBar
      * Cancels toast with token {@code token} in {@code packageName}.
      */
     void hideToast(String packageName, IBinder token);
+
+    /** Displays a vendor-only top alert banner. */
+    void showBmobileAlerter(in BmobileAlerterRequest request);
+
+    /** Hides a vendor-only top alert banner. */
+    void hideBmobileAlerter(String packageName, String token);
 
     /**
      * Notifies SystemUI to start tracing.

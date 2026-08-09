@@ -4366,6 +4366,12 @@
   <java-symbol type="string" name="battery_saver_notification_channel_name" />
   <java-symbol type="string" name="battery_saver_off_notification_title" />
   <java-symbol type="string" name="battery_saver_charged_notification_summary" />
+  <java-symbol type="string" name="bmobile_alerter_battery_saver_text" />
+  <java-symbol type="string" name="bmobile_alerter_battery_saver_title" />
+  <java-symbol type="string" name="bmobile_alerter_ota_later" />
+  <java-symbol type="string" name="bmobile_alerter_ota_reboot" />
+  <java-symbol type="string" name="bmobile_alerter_ota_text" />
+  <java-symbol type="string" name="bmobile_alerter_ota_title" />
   <java-symbol type="string" name="dynamic_mode_notification_channel_name" />
   <java-symbol type="string" name="dynamic_mode_notification_title" />
   <java-symbol type="string" name="dynamic_mode_notification_title_v2" />

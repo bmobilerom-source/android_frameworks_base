@@ -199,6 +199,7 @@ import com.android.systemui.statusbar.NotificationRemoteInputManager;
 import com.android.systemui.statusbar.NotificationShadeDepthController;
 import com.android.systemui.statusbar.NotificationShadeWindowController;
 import com.android.systemui.statusbar.OnGoingActionProgressController;
+import com.android.systemui.statusbar.bubblenotice.BubbleNoticeStarter;
 import com.android.systemui.statusbar.island.DynamicIslandStarter;
 import com.android.systemui.statusbar.PowerButtonReveal;
 import com.android.systemui.statusbar.PulseExpansionHandler;
@@ -233,7 +234,6 @@ import com.android.systemui.statusbar.window.StatusBarWindowControllerStore;
 import com.android.systemui.statusbar.window.StatusBarWindowStateController;
 import com.android.systemui.surfaceeffects.ripple.RippleShader.RippleShape;
 import com.android.systemui.util.DumpUtilsKt;
-import com.android.systemui.util.MediaArtUtils;
 import com.android.systemui.util.WallpaperController;
 import com.android.systemui.util.concurrency.DelayableExecutor;
 import com.android.systemui.util.concurrency.MessageRouter;
@@ -384,10 +384,10 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
     DozeServiceHost mDozeServiceHost;
     private final LightRevealScrim mLightRevealScrim;
     private PowerButtonReveal mPowerButtonReveal;
-    private final MediaArtUtils mMediaArtUtils;
 
     private OnGoingActionProgressController mOnGoingActionProgressController = null;
     private DynamicIslandStarter mDynamicIslandStarter;
+    private BubbleNoticeStarter mBubbleNoticeStarter;
 
     @Inject public NotificationListener mNotificationListener;
 
@@ -720,7 +720,8 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             GlanceableHubContainerController glanceableHubContainerController,
             EmergencyGestureIntentFactory emergencyGestureIntentFactory,
             ViewCaptureAwareWindowManager viewCaptureAwareWindowManager,
-            DynamicIslandStarter dynamicIslandStarter
+            DynamicIslandStarter dynamicIslandStarter,
+            BubbleNoticeStarter bubbleNoticeStarter
     ) {
         mContext = context;
         mNotificationsController = notificationsController;
@@ -860,11 +861,12 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
 
         mViewCaptureAwareWindowManager = viewCaptureAwareWindowManager;
         mDynamicIslandStarter = dynamicIslandStarter;
+        mBubbleNoticeStarter = bubbleNoticeStarter;
 
         if (PredictiveBackSysUiFlag.isEnabled()) {
             mContext.getApplicationInfo().setEnableOnBackInvokedCallback(true);
         }
-        mMediaArtUtils = MediaArtUtils.Companion.getInstance(mContext);
+        // Lockscreen MediaArt removed — always-on MSMH caused SystemUI binder floods.
     }
 
     private void initBubbles(Bubbles bubbles) {
@@ -1109,7 +1111,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                 (requestTopUi, componentTag) -> mMainExecutor.execute(() ->
                         mNotificationShadeWindowController.setRequestTopUi(
                                 requestTopUi, componentTag))));
-		getNotifContainerParentView().addView(mMediaArtUtils.getMediaArtScrim(), 0);
     }
 
     private ViewGroup getNotifContainerParentView() {
@@ -1284,6 +1285,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                                         statusBarViewController.getOngoingActionProgressGroup(),
                                         mNotificationListener, mKeyguardStateController);
                         mDynamicIslandStarter.bind(null);
+                        mBubbleNoticeStarter.bind();
                     });
         }
         if (!StatusBarRootModernization.isEnabled() && !StatusBarConnectedDisplays.isEnabled()) {
@@ -1603,6 +1605,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
         getNotificationShadeWindowViewController().setupExpandedStatusBar();
         getNotificationShadeWindowViewController().setupCommunalHubLayout();
         mDynamicIslandStarter.bind(null);
+        mBubbleNoticeStarter.bind();
     }
 
     protected NotificationShadeWindowViewController getNotificationShadeWindowViewController() {
@@ -2661,7 +2664,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             }
 
             DejankUtils.stopDetectingBlockingIpcs(tag);
-            com.android.systemui.util.ScrimUtils.getInstance(mContext).onScreenStateChange();
         }
 
         @Override

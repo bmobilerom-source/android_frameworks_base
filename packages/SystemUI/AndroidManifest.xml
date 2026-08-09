@@ -25,6 +25,9 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lockscreen media art: Media3 players publish https album-art URIs (e.g. ytimg). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Lockscreen weather via OmniJaws content provider -->
     <uses-permission android:name="org.omnirom.omnijaws.READ_WEATHER" />
 

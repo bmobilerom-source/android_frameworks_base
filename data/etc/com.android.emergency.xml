@@ -28,5 +28,7 @@
         <permission name="android.permission.SEND_SMS"/>
         <!-- SafeAlert: sync SOS mode with QS tile (LineageSettings.Secure) -->
         <permission name="lineageos.permission.WRITE_SECURE_SETTINGS"/>
+        <!-- SafeAlert: SystemUI top alert banners -->
+        <permission name="com.bmobile.permission.SHOW_SYSTEM_ALERT"/>
     </privapp-permissions>
 </permissions>

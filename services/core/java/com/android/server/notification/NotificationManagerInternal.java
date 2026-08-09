@@ -82,4 +82,7 @@ public interface NotificationManagerInternal {
     byte[] getBackupPayload(int user, BackupRestoreEventLogger logger);
 
     void applyRestore(byte[] payload, int user, BackupRestoreEventLogger logger);
+
+    /** Show a vendor SystemUI top alert banner from system_server (OTA, battery saver, etc.). */
+    void showBmobileAlerterFromSystem(android.app.BmobileAlerterRequest request);
 }

@@ -17,9 +17,12 @@
 package com.android.systemui.util
 
 import android.app.WallpaperColors
+import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.*
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.*
 import android.net.Uri
@@ -44,6 +47,8 @@ class MediaSessionManagerHelper private constructor(private val context: Context
         fun onMediaMetadataChanged() {}
         fun onPlaybackStateChanged() {}
         fun onMediaColorsChanged() {}
+        /** Fired when MediaControlPanel pushes album art (Axion 22.2). */
+        fun onAlbumArtChanged() {}
     }
 
     private val _mediaMetadata = MutableStateFlow<MediaMetadata?>(null)
@@ -67,7 +72,16 @@ class MediaSessionManagerHelper private constructor(private val context: Context
     private var activeController: MediaController? = null
     private val listeners = mutableSetOf<MediaMetadataListener>()
 
+    /** Artwork from MediaControlPanel — same source as the QS/lock media player card. */
+    private var artworkDrawable: Drawable? = null
+
     private val mediaControllerCallback = object : MediaController.Callback() {
+        override fun onSessionDestroyed() {
+            clearArtworkDrawable()
+            _mediaMetadata.value = null
+            _playbackState.value = null
+        }
+
         override fun onMetadataChanged(metadata: MediaMetadata?) {
             _mediaMetadata.value = metadata
         }
@@ -77,12 +91,17 @@ class MediaSessionManagerHelper private constructor(private val context: Context
         }
     }
 
-    private val tickerFlow = flow {
-        while (true) {
-            emit(Unit)
-            delay(1000)
+    /**
+     * Prefer MediaSessionManager's change callback over a 1s getActiveSessions() poll.
+     * The previous ticker flooded system_server binders and contributed to SystemUI kills
+     * ("Too many Binders sent to SYSTEM").
+     */
+    private val sessionsChangedListener =
+        MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            scope.launch {
+                applyActiveController(selectController(controllers.orEmpty()))
+            }
         }
-    }.flowOn(Dispatchers.Default)
 
     init {
         lastSavedPackageName = Settings.System.getString(
@@ -90,41 +109,49 @@ class MediaSessionManagerHelper private constructor(private val context: Context
             "media_session_last_package_name"
         )
 
-        scope.launch {
-            tickerFlow
-                .map { fetchActiveController() }
-                .distinctUntilChanged { old, new -> sameSessions(old, new) }
-                .collect { controller ->
-                    activeController?.unregisterCallback(mediaControllerCallback)
-                    activeController = controller
-                    controller?.registerCallback(mediaControllerCallback)
-                    _mediaMetadata.value = controller?.metadata
-                    _playbackState.value = controller?.playbackState
-                    saveLastNonNullPackageName()
-                }
-        }
+        mediaSessionManager.addOnActiveSessionsChangedListener(sessionsChangedListener, null)
 
         scope.launch {
-            tickerFlow.collect {
+            applyActiveController(fetchActiveController())
+        }
+
+        // Recolor only when metadata changes — not on a fixed timer.
+        scope.launch {
+            mediaMetadata.collect {
                 updateMediaColors()
             }
         }
     }
 
     private suspend fun fetchActiveController(): MediaController? = withContext(Dispatchers.IO) {
+        selectController(mediaSessionManager.getActiveSessions(null).orEmpty())
+    }
+
+    private fun selectController(controllers: List<MediaController>): MediaController? {
         val preferredPackage = MediaSessionSelector.getPreferredPackage(context)
-        MediaSessionSelector.selectBestController(
-            mediaSessionManager.getActiveSessions(null),
-            preferredPackage
-        )
+        return MediaSessionSelector.selectBestController(controllers, preferredPackage)
+    }
+
+    private suspend fun applyActiveController(controller: MediaController?) {
+        if (sameSessions(activeController, controller)) {
+            // Still refresh metadata/playback in case callbacks missed an update.
+            _mediaMetadata.value = controller?.metadata
+            _playbackState.value = controller?.playbackState
+            return
+        }
+        activeController?.unregisterCallback(mediaControllerCallback)
+        activeController = controller
+        if (controller == null) {
+            clearArtworkDrawable()
+        }
+        controller?.registerCallback(mediaControllerCallback)
+        _mediaMetadata.value = controller?.metadata
+        _playbackState.value = controller?.playbackState
+        saveLastNonNullPackageName()
     }
 
     private suspend fun updateMediaColors() = withContext(Dispatchers.Default) {
-        val bitmap = mediaMetadata.value?.run {
-            getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: 
-            getBitmap(MediaMetadata.METADATA_KEY_ART) ?: 
-            getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        } ?: return@withContext
+        val bitmap = getMediaBitmap() ?: return@withContext
 
         val wallpaperColors = WallpaperColors.fromBitmap(bitmap) ?: return@withContext
         val config = context.resources.configuration
@@ -193,22 +220,72 @@ class MediaSessionManagerHelper private constructor(private val context: Context
     }
 
     fun getMediaBitmap(): Bitmap? {
+        // Prefer MediaControlPanel artwork (Media3 / Muzza often only expose Icon there).
+        drawableToBitmap(artworkDrawable)?.let { return it }
+
         val metadata = mediaMetadata.value ?: return null
         return metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: metadata.description?.iconBitmap
+            ?: loadBitmapFromUri(metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))
             ?: loadBitmapFromUri(metadata.getString(MediaMetadata.METADATA_KEY_ART_URI))
+            ?: loadBitmapFromUri(metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI))
+            ?: loadBitmapFromUri(metadata.description?.iconUri?.toString())
+    }
+
+    private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
+        if (drawable == null) return null
+        if (drawable is BitmapDrawable) {
+            return drawable.bitmap?.takeIf { !it.isRecycled }
+        }
+        val width = drawable.intrinsicWidth.coerceAtLeast(1)
+        val height = drawable.intrinsicHeight.coerceAtLeast(1)
+        return try {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            bitmap
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun loadBitmapFromUri(uri: String?): Bitmap? {
         if (uri.isNullOrEmpty()) return null
+        val parsed = Uri.parse(uri)
         return try {
-            context.contentResolver.openInputStream(Uri.parse(uri)).use { inputStream ->
-                BitmapFactory.decodeStream(inputStream)
+            when (parsed.scheme) {
+                ContentResolver.SCHEME_CONTENT,
+                ContentResolver.SCHEME_ANDROID_RESOURCE,
+                ContentResolver.SCHEME_FILE ->
+                    context.contentResolver.openInputStream(parsed).use { inputStream ->
+                        BitmapFactory.decodeStream(inputStream)
+                    }
+                // Media3 / Muzza often publish https album-art URIs (e.g. ytimg). ContentResolver
+                // cannot open those; decode via URL when the platform grants SystemUI network.
+                "http", "https" ->
+                    java.net.URL(uri).openStream().use { inputStream ->
+                        BitmapFactory.decodeStream(inputStream)
+                    }
+                else -> null
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
+    }
+
+    /** Called by MediaControlPanel with the same Icon artwork shown on the media card. */
+    fun setArtworkDrawable(drawable: Drawable?) {
+        artworkDrawable = drawable
+        notifyListeners { onAlbumArtChanged() }
+    }
+
+    fun clearArtworkDrawable() {
+        if (artworkDrawable == null) return
+        artworkDrawable = null
+        notifyListeners { onAlbumArtChanged() }
     }
 
     fun getMediaMetadata(): MediaMetadata? {

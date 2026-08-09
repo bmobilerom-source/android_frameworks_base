@@ -2171,6 +2171,15 @@ public final class SystemServer implements Dumpable {
             }
             t.traceEnd();
 
+            t.traceBegin("StartBmobileSystemAlerter");
+            try {
+                mSystemServiceManager.startService(
+                        com.android.server.bmobile.BmobileSystemAlerterService.class);
+            } catch (Throwable e) {
+                reportWtf("starting Bmobile SystemAlerter", e);
+            }
+            t.traceEnd();
+
             if (context.getPackageManager().hasSystemFeature(
                     PackageManager.FEATURE_WIFI)) {
                 // Wifi Service must be started first for wifi-related services.

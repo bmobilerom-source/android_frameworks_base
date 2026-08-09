@@ -864,6 +864,26 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
         }
 
         @Override
+        public void showBmobileAlerter(android.app.BmobileAlerterRequest request) {
+            IStatusBar bar = mBar;
+            if (bar != null) {
+                try {
+                    bar.showBmobileAlerter(request);
+                } catch (RemoteException ex) { }
+            }
+        }
+
+        @Override
+        public void hideBmobileAlerter(String packageName, String token) {
+            IStatusBar bar = mBar;
+            if (bar != null) {
+                try {
+                    bar.hideBmobileAlerter(packageName, token);
+                } catch (RemoteException ex) { }
+            }
+        }
+
+        @Override
         public boolean requestMagnificationConnection(boolean request) {
             IStatusBar bar = mBar;
             if (bar != null) {

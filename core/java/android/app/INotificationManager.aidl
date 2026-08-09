@@ -17,6 +17,7 @@
 
 package android.app;
 
+import android.app.BmobileAlerterRequest;
 import android.app.ITransientNotification;
 import android.app.ITransientNotificationCallback;
 import android.app.Notification;
@@ -55,6 +56,8 @@ interface INotificationManager
     boolean enqueueToast(String pkg, IBinder token, ITransientNotification callback, int duration, boolean isUiContext, int displayId);
     void cancelToast(String pkg, IBinder token);
     void finishToken(String pkg, IBinder token);
+    void showBmobileAlerter(in BmobileAlerterRequest request);
+    void hideBmobileAlerter(String pkg, String token);
 
     void enqueueNotificationWithTag(String pkg, String opPkg, String tag, int id,
             in Notification notification, int userId);

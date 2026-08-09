@@ -2177,6 +2177,18 @@ class DatabaseHelper extends SQLiteOpenHelper {
             loadStringSetting(stmt, "status_bar_dynamic_island_enabled_apps",
                     R.string.def_status_bar_dynamic_island_enabled_apps);
 
+            // Bubble Notice defaults (LineageSettings.System keys)
+            loadIntegerSetting(stmt, "status_bar_bubble_notice",
+                    R.integer.def_status_bar_bubble_notice);
+            loadIntegerSetting(stmt, "status_bar_bubble_notice_suppress_hun",
+                    R.integer.def_status_bar_bubble_notice_suppress_hun);
+            loadIntegerSetting(stmt, "status_bar_bubble_notice_take_over",
+                    R.integer.def_status_bar_bubble_notice_take_over);
+            loadIntegerSetting(stmt, "status_bar_bubble_notice_hide_on_keyguard",
+                    R.integer.def_status_bar_bubble_notice_hide_on_keyguard);
+            loadStringSetting(stmt, "status_bar_bubble_notice_enabled_apps",
+                    R.string.def_status_bar_bubble_notice_enabled_apps);
+
             // Hide IME space default
             loadIntegerSetting(stmt, Settings.System.HIDE_IME_SPACE_ENABLE, R.integer.def_hide_ime_space_enable);
 

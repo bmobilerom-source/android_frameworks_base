@@ -22,6 +22,7 @@ import static android.inputmethodservice.InputMethodService.BACK_DISPOSITION_DEF
 import static android.view.Display.INVALID_DISPLAY;
 
 import android.annotation.Nullable;
+import android.app.BmobileAlerterRequest;
 import android.app.ITransientNotificationCallback;
 import android.app.StatusBarManager;
 import android.app.StatusBarManager.Disable2Flags;
@@ -183,6 +184,8 @@ public class CommandQueue extends IStatusBar.Stub implements
     private static final int MSG_ENTER_DESKTOP = 80 << MSG_SHIFT;
     private static final int MSG_SET_SPLITSCREEN_FOCUS = 81 << MSG_SHIFT;
     private static final int MSG_TOGGLE_QUICK_SETTINGS_PANEL = 82 << MSG_SHIFT;
+    private static final int MSG_SHOW_BMOBILE_ALERTER = 83 << MSG_SHIFT;
+    private static final int MSG_HIDE_BMOBILE_ALERTER = 84 << MSG_SHIFT;
     public static final int FLAG_EXCLUDE_NONE = 0;
     public static final int FLAG_EXCLUDE_SEARCH_PANEL = 1 << 0;
     public static final int FLAG_EXCLUDE_RECENTS_PANEL = 1 << 1;
@@ -469,6 +472,12 @@ public class CommandQueue extends IStatusBar.Stub implements
          * @see IStatusBar#hideToast(String, IBinder) (String, IBinder)
          */
         default void hideToast(String packageName, IBinder token) { }
+
+        /** @see IStatusBar#showBmobileAlerter */
+        default void showBmobileAlerter(BmobileAlerterRequest request) { }
+
+        /** @see IStatusBar#hideBmobileAlerter */
+        default void hideBmobileAlerter(String packageName, String token) { }
 
         /**
          * @param enabled
@@ -1117,6 +1126,23 @@ public class CommandQueue extends IStatusBar.Stub implements
             args.arg1 = packageName;
             args.arg2 = token;
             mHandler.obtainMessage(MSG_HIDE_TOAST, args).sendToTarget();
+        }
+    }
+
+    @Override
+    public void showBmobileAlerter(BmobileAlerterRequest request) {
+        synchronized (mLock) {
+            mHandler.obtainMessage(MSG_SHOW_BMOBILE_ALERTER, request).sendToTarget();
+        }
+    }
+
+    @Override
+    public void hideBmobileAlerter(String packageName, String token) {
+        synchronized (mLock) {
+            SomeArgs args = SomeArgs.obtain();
+            args.arg1 = packageName;
+            args.arg2 = token;
+            mHandler.obtainMessage(MSG_HIDE_BMOBILE_ALERTER, args).sendToTarget();
         }
     }
 
@@ -1911,12 +1937,13 @@ public class CommandQueue extends IStatusBar.Stub implements
                     }
                     args.recycle();
                     break;
-                case MSG_TILE_SERVICE_REQUEST_CANCEL:
+                case MSG_TILE_SERVICE_REQUEST_CANCEL: {
                     String packageName = (String) msg.obj;
                     for (int i = 0; i < mCallbacks.size(); i++) {
                         mCallbacks.get(i).cancelRequestAddTile(packageName);
                     }
                     break;
+                }
                 case MSG_MEDIA_TRANSFER_SENDER_STATE:
                     args = (SomeArgs) msg.obj;
                     int displayState = (int) args.arg1;
@@ -2014,6 +2041,23 @@ public class CommandQueue extends IStatusBar.Stub implements
                     for (int i = 0; i < mCallbacks.size(); i++) {
                         mCallbacks.get(i).moveFocusedTaskToDesktop(displayId);
                     }
+                    break;
+                }
+                case MSG_SHOW_BMOBILE_ALERTER: {
+                    BmobileAlerterRequest request = (BmobileAlerterRequest) msg.obj;
+                    for (Callbacks callbacks : mCallbacks) {
+                        callbacks.showBmobileAlerter(request);
+                    }
+                    break;
+                }
+                case MSG_HIDE_BMOBILE_ALERTER: {
+                    args = (SomeArgs) msg.obj;
+                    String packageName = (String) args.arg1;
+                    String token = (String) args.arg2;
+                    for (Callbacks callbacks : mCallbacks) {
+                        callbacks.hideBmobileAlerter(packageName, token);
+                    }
+                    args.recycle();
                     break;
                 }
             }

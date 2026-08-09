@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Bubble Notice — full-screen overlay host for edge floating bubbles.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bubble_notice_overlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clickable="false"
+    android:focusable="false">
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/bubble_notice_compose_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:elevation="24dp"
+        android:visibility="gone" />
+
+</FrameLayout>

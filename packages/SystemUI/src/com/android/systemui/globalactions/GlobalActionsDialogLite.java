@@ -707,7 +707,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     org.lineageos.platform.internal.R.array.config_restartActionsList);
         } catch (Resources.NotFoundException e) {
             // Fallback to default restart actions if LineageOS resource is not available
-            return new String[]{"restart", "restart_recovery", "restart_bootloader", "restart_sysui"};
+            return new String[]{"restart", "restart_recovery", "restart_bootloader", "restart_systemui"};
         }
     }
 

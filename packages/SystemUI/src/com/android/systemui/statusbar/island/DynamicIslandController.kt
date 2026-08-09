@@ -538,6 +538,12 @@ class DynamicIslandController(
             settingsRepository.clearAutoCutoutSetting()
             incoming = settingsRepository.readSettings()
         }
+        if (incoming.enabled && lastMasterEnabled != true) {
+            // Mutual exclusion with Bubble Notice.
+            com.android.systemui.statusbar.bubblenotice.BubbleNoticeMutex.disableBubbleNotice(
+                context.contentResolver,
+            )
+        }
         lastMasterEnabled = incoming.enabled
         settings = incoming
         notificationSuppressor.update(isSettingsActive(), settings)

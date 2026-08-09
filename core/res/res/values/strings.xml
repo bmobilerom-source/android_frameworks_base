@@ -1058,6 +1058,18 @@
     <!-- Description of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
     <string name="permdesc_statusBar">Allows the app to disable the status bar or add and remove system icons.</string>
 
+    <!-- BMobile vendor-only SystemUI alert banner (@hide). -->
+    <string name="permlab_showBmobileSystemAlert">show BMobile system alert banners</string>
+    <string name="permdesc_showBmobileSystemAlert">Allows a trusted BMobile app to show a short top-of-screen alert banner through SystemUI.</string>
+
+    <!-- BMobile system-wide alerter notices (system_server) -->
+    <string name="bmobile_alerter_ota_title">Update ready</string>
+    <string name="bmobile_alerter_ota_text">Restart your device to finish installing the system update.</string>
+    <string name="bmobile_alerter_ota_reboot">Restart now</string>
+    <string name="bmobile_alerter_ota_later">Later</string>
+    <string name="bmobile_alerter_battery_saver_title">Battery saver on</string>
+    <string name="bmobile_alerter_battery_saver_text">Background activity is limited to save battery.</string>
+
     <!-- Title of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
     <string name="permlab_statusBarService">be the status bar</string>
     <!-- Description of an application permission, listed so the user can choose whether they want to allow the application to do this. -->

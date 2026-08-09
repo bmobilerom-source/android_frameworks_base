@@ -10603,6 +10603,8 @@ public class AudioService extends IAudioService.Stub
 
             mContentResolver.registerContentObserver(Settings.Secure.getUriFor(
                     Settings.Secure.VOICE_INTERACTION_SERVICE), false, this);
+            mContentResolver.registerContentObserver(Settings.System.getUriFor(
+                    Settings.System.MULTI_AUDIO_FOCUS_ENABLED), false, this, UserHandle.USER_ALL);
         }
 
         @Override
@@ -10614,6 +10616,19 @@ public class AudioService extends IAudioService.Stub
             //       sRingerAndZenModeMutedStreams and mMuteAffectedStreams are safe (only accessed once).
             synchronized (mSettingsLock) {
                 String lastPath = uri.getLastPathSegment();
+                if (Settings.System.MULTI_AUDIO_FOCUS_ENABLED.equals(lastPath)) {
+                    final boolean enabled = Settings.System.getIntForUser(mContentResolver,
+                            Settings.System.MULTI_AUDIO_FOCUS_ENABLED, 0,
+                            UserHandle.USER_CURRENT) != 0;
+                    if (mMediaFocusControl != null
+                            && mMediaFocusControl.getMultiAudioFocusEnabled() != enabled) {
+                        mMediaFocusControl.updateMultiAudioFocus(enabled);
+                        if (!enabled) {
+                            mDeviceBroker.postBroadcastBecomingNoisy();
+                        }
+                    }
+                    return;
+                }
                 if (lastPath.equals(Settings.System.MAX_CALL_VOLUME)) {
                     final int value = mSettings.getSystemIntForUser(mContentResolver,
                             Settings.System.MAX_CALL_VOLUME,

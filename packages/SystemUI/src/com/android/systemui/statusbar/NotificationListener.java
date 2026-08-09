@@ -97,6 +97,11 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
         mNotificationHandlers.add(handler);
     }
 
+    /** Unregisters a previously added notification handler. */
+    public void removeNotificationHandler(NotificationHandler handler) {
+        mNotificationHandlers.remove(handler);
+    }
+
     @Override
     public void onListenerConnected() {
         if (DEBUG) Log.d(TAG, "onListenerConnected");

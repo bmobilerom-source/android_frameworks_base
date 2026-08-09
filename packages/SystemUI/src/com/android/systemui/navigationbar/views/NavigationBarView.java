@@ -999,7 +999,7 @@ public class NavigationBarView extends FrameLayout implements TunerService.Tunab
             boolean hideNavbarEnabled = Settings.System.getIntForUser(
                     getContext().getContentResolver(),
                     Settings.System.HIDE_NAVBAR_ENABLE,
-                    1, // Default to enabled
+                    0, // Default to disabled (show navbar)
                     UserHandle.USER_CURRENT) != 0;
             
             // Check if IME space is disabled
@@ -1053,7 +1053,7 @@ public class NavigationBarView extends FrameLayout implements TunerService.Tunab
         boolean hideNavbarEnabled = Settings.System.getIntForUser(
                 getContext().getContentResolver(),
                 Settings.System.HIDE_NAVBAR_ENABLE,
-                1, // Default to enabled
+                0, // Default to disabled (show navbar)
                 UserHandle.USER_CURRENT) != 0;
         
         // Check if IME space is disabled

@@ -99,11 +99,11 @@
     <!-- Default for Settings.Secure.SYNC_PARENT_SOUNDS -->
     <bool name="def_sync_parent_sounds">true</bool>
 
-    <!-- Hide navbar (gesture navigation) enabled by default -->
-    <bool name="def_hide_navbar_enable">true</bool>
+    <!-- Show navigation bar (3-button navigation) by default -->
+    <bool name="def_hide_navbar_enable">false</bool>
     
     <!-- Navigation mode: 0=3-button, 1=2-button, 2=gesture -->
-    <integer name="def_navigation_mode">2</integer>
+    <integer name="def_navigation_mode">0</integer>
     
     <!-- Disable IME space completely -->
     <bool name="def_navigation_bar_ime_space_enabled">false</bool>
@@ -190,6 +190,11 @@
     <integer name="def_status_bar_dynamic_island_monet_tint">0</integer>
     <integer name="def_status_bar_dynamic_island_hide_on_keyguard">1</integer>
     <string name="def_status_bar_dynamic_island_enabled_apps" translatable="false"></string>
+    <integer name="def_status_bar_bubble_notice">0</integer>
+    <integer name="def_status_bar_bubble_notice_suppress_hun">1</integer>
+    <integer name="def_status_bar_bubble_notice_take_over">0</integer>
+    <integer name="def_status_bar_bubble_notice_hide_on_keyguard">1</integer>
+    <string name="def_status_bar_bubble_notice_enabled_apps" translatable="false"></string>
 
     <!-- Default for hide IME space -->
     <integer name="def_hide_ime_space_enable">1</integer>
@@ -432,7 +437,7 @@
     <integer name="def_status_bar_custom_header">1</integer>
     <integer name="def_status_bar_custom_header_height">350</integer>
     <integer name="def_status_bar_custom_header_shadow">0</integer>
-    <string name="def_status_bar_custom_header_image" translatable="false">com.android.systemui/qs_header_image_1</string>
+    <string name="def_status_bar_custom_header_image" translatable="false">com.android.systemui/qs_header_image_101</string>
     <string name="def_status_bar_custom_header_provider" translatable="false">static</string>
     <string name="def_lockscreen_widgets_extras" translatable="false">RINGER,TORCH,MEDIA,TIMER,QRSCANNER</string>
 

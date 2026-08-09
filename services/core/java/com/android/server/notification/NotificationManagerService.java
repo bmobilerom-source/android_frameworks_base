@@ -193,6 +193,8 @@ import android.app.AlarmManager;
 import android.app.AppGlobals;
 import android.app.AppOpsManager;
 import android.app.AutomaticZenRule;
+import android.app.BmobileAlerterAction;
+import android.app.BmobileAlerterRequest;
 import android.app.IActivityManager;
 import android.app.ICallNotificationEventCallback;
 import android.app.INotificationManager;
@@ -414,6 +416,10 @@ import java.util.stream.Collectors;
 /** {@hide} */
 public class NotificationManagerService extends SystemService {
     public static final String TAG = "NotificationService";
+    private static final String PERMISSION_SHOW_BMOBILE_ALERTER =
+            "com.bmobile.permission.SHOW_SYSTEM_ALERT";
+    private static final String PROP_DISABLE_BMOBILE_ALERTER =
+            "persist.sys.disable_bmobile_alerter";
     public static final boolean DBG = Log.isLoggable(TAG, Log.DEBUG);
     public static final boolean ENABLE_CHILD_NOTIFICATIONS
             = SystemProperties.getBoolean("debug.child_notifs", true);
@@ -696,6 +702,9 @@ public class NotificationManagerService extends SystemService {
 
     // Used for rate limiting toasts by package.
     private MultiRateLimiter mToastRateLimiter;
+
+    private final BmobileAlerterRateLimiter mBmobileAlerterRateLimiter =
+            new BmobileAlerterRateLimiter();
 
     private AppOpsManager mAppOps;
     private UsageStatsManagerInternal mAppUsageStats;
@@ -3676,6 +3685,49 @@ public class NotificationManagerService extends SystemService {
         return toastStyle;
     }
 
+    void showBmobileAlerterFromSystem(BmobileAlerterRequest request) {
+        if (request == null || !request.hasVisibleContent()) {
+            return;
+        }
+        if (SystemProperties.getBoolean(PROP_DISABLE_BMOBILE_ALERTER, false)) {
+            return;
+        }
+        BmobileAlerterRequest sanitized = request.sanitizedForSystem();
+        sanitized.packageName = "android";
+        sanitized.uid = Process.SYSTEM_UID;
+        forwardBmobileAlerter(sanitized);
+    }
+
+    private void forwardBmobileAlerter(BmobileAlerterRequest request) {
+        if (mStatusBar != null) {
+            mStatusBar.showBmobileAlerter(request);
+        }
+    }
+
+    private boolean validateActions(BmobileAlerterRequest request, int callingUid) {
+        if (!request.hasActions()) {
+            return true;
+        }
+        if (request.actions.length > BmobileAlerterRequest.MAX_ACTIONS) {
+            Slog.w(TAG, "BmobileAlerter too many actions pkg=" + request.packageName);
+            return false;
+        }
+        for (BmobileAlerterAction action : request.actions) {
+            if (action == null || !action.hasLabel()) {
+                continue;
+            }
+            PendingIntent pendingIntent = action.pendingIntent;
+            if (pendingIntent == null) {
+                continue;
+            }
+            if (pendingIntent.getCreatorUid() != callingUid) {
+                Slog.w(TAG, "BmobileAlerter action PI uid mismatch pkg=" + request.packageName);
+                return false;
+            }
+        }
+        return true;
+    }
+
     protected int checkComponentPermission(String permission, int uid, int owningUid,
             boolean exported) {
         return ActivityManager.checkComponentPermission(permission, uid, owningUid, exported);
@@ -3937,6 +3989,44 @@ public class NotificationManagerService extends SystemService {
                 } finally {
                     Binder.restoreCallingIdentity(callingId);
                 }
+            }
+        }
+
+        @Override
+        public void showBmobileAlerter(BmobileAlerterRequest request) {
+            getContext().enforceCallingPermission(PERMISSION_SHOW_BMOBILE_ALERTER,
+                    "showBmobileAlerter");
+            if (request == null || !request.hasVisibleContent()) {
+                return;
+            }
+            if (SystemProperties.getBoolean(PROP_DISABLE_BMOBILE_ALERTER, false)) {
+                return;
+            }
+            checkCallerIsSameApp(request.packageName);
+            final int callingUid = Binder.getCallingUid();
+            BmobileAlerterRequest sanitized = request.sanitized();
+            sanitized.uid = callingUid;
+            if (!validateActions(sanitized, callingUid)) {
+                return;
+            }
+            String textKey = String.valueOf(sanitized.title) + "|" + String.valueOf(sanitized.text);
+            if (!mBmobileAlerterRateLimiter.allow(sanitized.packageName, textKey)) {
+                Slog.i(TAG, "BmobileAlerter rate limited pkg=" + sanitized.packageName);
+                return;
+            }
+            forwardBmobileAlerter(sanitized);
+        }
+
+        @Override
+        public void hideBmobileAlerter(String pkg, String token) {
+            getContext().enforceCallingPermission(PERMISSION_SHOW_BMOBILE_ALERTER,
+                    "hideBmobileAlerter");
+            if (pkg == null) {
+                return;
+            }
+            checkCallerIsSameApp(pkg);
+            if (mStatusBar != null) {
+                mStatusBar.hideBmobileAlerter(pkg, token);
             }
         }
 
@@ -7859,6 +7949,12 @@ public class NotificationManagerService extends SystemService {
             }
             // This can also throw IllegalStateException if called too late.
             mZenModeHelper.setDeviceEffectsApplier(applier);
+        }
+
+        @Override
+        public void showBmobileAlerterFromSystem(BmobileAlerterRequest request) {
+            checkCallerIsSystem();
+            NotificationManagerService.this.showBmobileAlerterFromSystem(request);
         }
     };
 

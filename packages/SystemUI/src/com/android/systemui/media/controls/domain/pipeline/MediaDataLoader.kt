@@ -29,6 +29,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Icon
 import android.media.MediaDescription
@@ -71,6 +72,7 @@ import com.android.app.tracing.coroutines.asyncTraced as async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** Loads media information from media style [StatusBarNotification] classes. */
 @SysUISingleton
@@ -462,26 +464,36 @@ constructor(
     }
 
     private suspend fun loadBitmapFromUri(uri: Uri): Bitmap? {
-        // ImageDecoder requires a scheme of the following types
-        if (
-            uri.scheme !in
-                listOf(
-                    ContentResolver.SCHEME_CONTENT,
-                    ContentResolver.SCHEME_ANDROID_RESOURCE,
-                    ContentResolver.SCHEME_FILE,
+        // Local schemes via ImageLoader; http(s) for Media3 players (Muzza/YouTube art URLs).
+        when (uri.scheme) {
+            ContentResolver.SCHEME_CONTENT,
+            ContentResolver.SCHEME_ANDROID_RESOURCE,
+            ContentResolver.SCHEME_FILE -> {
+                val source = ImageLoader.Uri(uri)
+                return imageLoader.loadBitmap(
+                    source,
+                    artworkWidth,
+                    artworkHeight,
+                    allocator = ImageDecoder.ALLOCATOR_SOFTWARE,
                 )
-        ) {
-            Log.w(TAG, "Invalid album art uri $uri")
-            return null
+            }
+            "http", "https" -> {
+                return try {
+                    withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        java.net.URL(uri.toString()).openStream().use { input ->
+                            BitmapFactory.decodeStream(input)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to load album art uri $uri: $e")
+                    null
+                }
+            }
+            else -> {
+                Log.w(TAG, "Invalid album art uri $uri")
+                return null
+            }
         }
-
-        val source = ImageLoader.Uri(uri)
-        return imageLoader.loadBitmap(
-            source,
-            artworkWidth,
-            artworkHeight,
-            allocator = ImageDecoder.ALLOCATOR_SOFTWARE,
-        )
     }
 
     private suspend fun loadBitmapFromUriForUser(

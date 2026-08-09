@@ -86,6 +86,8 @@ import com.android.systemui.statusbar.policy.IndividualSensorPrivacyController;
 import com.android.systemui.statusbar.policy.IndividualSensorPrivacyControllerImpl;
 import com.android.systemui.statusbar.policy.SensorPrivacyController;
 import com.android.systemui.statusbar.policy.SensorPrivacyControllerImpl;
+import com.android.systemui.alerter.BmobileAlerterDaggerModule;
+import com.android.systemui.alerter.BmobileAlerterModule;
 import com.android.systemui.toast.BmobileToastDaggerModule;
 import com.android.systemui.toast.ToastModule;
 import com.android.systemui.touchpad.tutorial.TouchpadTutorialModule;
@@ -162,6 +164,8 @@ import javax.inject.Named;
         UnfoldTransitionModule.Startables.class,
         ToastModule.class,
         BmobileToastDaggerModule.class,
+        BmobileAlerterModule.class,
+        BmobileAlerterDaggerModule.class,
         TouchpadTutorialModule.class,
         VolumeModule.class,
         WallpaperModule.class,

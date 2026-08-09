@@ -53,11 +53,15 @@ constructor(
     private val notificationSuppressor: DynamicIslandNotificationSuppressor,
 ) {
     private val handler = Handler(Looper.getMainLooper())
+    private val settingsRepository = IslandSettingsRepository(context, handler)
     private var controller: DynamicIslandController? = null
     private var setupObserver: ContentObserver? = null
+    private var featureObserverRegistered = false
+    private var attachRetryCount = 0
 
     @Synchronized
     fun bind(composeView: androidx.compose.ui.platform.ComposeView?) {
+        ensureFeatureObserver()
         handler.post { bindInternal() }
     }
 
@@ -65,16 +69,32 @@ constructor(
         try {
             if (!isUserSetupComplete()) {
                 Log.d(TAG, "Deferring Dynamic Island bind until setup wizard completes")
-                overlayHost.detach()
+                tearDownRuntime()
                 registerSetupObserver()
                 return
             }
             unregisterSetupObserver()
-            if (!overlayHost.attachIfNeeded()) {
-                Log.w(TAG, "Overlay attach failed; will retry on next bind")
-                handler.postDelayed({ bindInternal() }, 2000L)
+
+            val enabled = settingsRepository.readSettings().enabled
+            if (!enabled) {
+                if (controller != null || attachRetryCount != 0) {
+                    Log.d(TAG, "Dynamic Island disabled — tearing down")
+                }
+                tearDownRuntime()
                 return
             }
+
+            if (!overlayHost.attachIfNeeded()) {
+                attachRetryCount++
+                if (attachRetryCount <= MAX_ATTACH_RETRIES) {
+                    handler.postDelayed({ bindInternal() }, ATTACH_RETRY_MS)
+                } else {
+                    Log.w(TAG, "Dynamic Island overlay attach failed after $MAX_ATTACH_RETRIES tries")
+                }
+                return
+            }
+            attachRetryCount = 0
+
             val existing = controller
             if (existing != null) {
                 if (existing.isStarted()) {
@@ -111,9 +131,35 @@ constructor(
     @Synchronized
     fun destroy() {
         unregisterSetupObserver()
+        unregisterFeatureObserver()
+        tearDownRuntime()
+    }
+
+    private fun tearDownRuntime() {
+        attachRetryCount = 0
         controller?.destroy()
         controller = null
         overlayHost.detach()
+    }
+
+    private fun ensureFeatureObserver() {
+        if (featureObserverRegistered) {
+            return
+        }
+        settingsRepository.onSettingsChanged = {
+            handler.post { bindInternal() }
+        }
+        settingsRepository.register()
+        featureObserverRegistered = true
+    }
+
+    private fun unregisterFeatureObserver() {
+        if (!featureObserverRegistered) {
+            return
+        }
+        settingsRepository.onSettingsChanged = null
+        settingsRepository.unregister()
+        featureObserverRegistered = false
     }
 
     private fun isUserSetupComplete(): Boolean {
@@ -152,5 +198,7 @@ constructor(
 
     companion object {
         private const val TAG = "DynamicIslandStarter"
+        private const val MAX_ATTACH_RETRIES = 5
+        private const val ATTACH_RETRY_MS = 2000L
     }
 }

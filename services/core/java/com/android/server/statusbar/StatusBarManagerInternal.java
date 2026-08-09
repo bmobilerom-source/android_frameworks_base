@@ -193,6 +193,12 @@ public interface StatusBarManagerInternal {
     /** @see com.android.internal.statusbar.IStatusBar#hideToast(String, IBinder)  */
     void hideToast(String packageName, IBinder token);
 
+    /** @see com.android.internal.statusbar.IStatusBar#showBmobileAlerter */
+    void showBmobileAlerter(android.app.BmobileAlerterRequest request);
+
+    /** @see com.android.internal.statusbar.IStatusBar#hideBmobileAlerter */
+    void hideBmobileAlerter(String packageName, String token);
+
     /**
      * @see com.android.internal.statusbar.IStatusBar#requestMagnificationConnection(boolean
      * request)

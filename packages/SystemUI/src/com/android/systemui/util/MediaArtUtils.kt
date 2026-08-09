@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025 The AxionAOSP Project
+ * Copyright (C) 2026 BMobile
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,211 +16,42 @@
  */
 package com.android.systemui.util
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.LayerDrawable
-import android.media.MediaMetadata
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.FrameLayout
 
-import androidx.core.content.getSystemService
+/**
+ * Lockscreen full-bleed media art — **removed / inert** on this ROM.
+ *
+ * The previous always-on MediaSessionManagerHelper listener caused
+ * "Too many Binders sent to SYSTEM" SystemUI kills. This stub keeps call sites
+ * compiling without registering media sessions or drawing art.
+ */
+class MediaArtUtils private constructor(context: Context) {
 
-import com.android.internal.graphics.ColorUtils
-import com.android.systemui.Dependency
-import com.android.systemui.statusbar.phone.ScrimController
-
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
-import kotlin.math.*
-
-class MediaArtUtils private constructor(context: Context) : MediaSessionManagerHelper.MediaMetadataListener {
-
-    private val context = context.applicationContext
-    private val scrimController: ScrimController = Dependency.get(ScrimController::class.java)
-    private val coroutineScope = CoroutineScope(Dispatchers.Main + Job())
-
-    private val _dozing = MutableStateFlow(false)
-    private val _keyguard = MutableStateFlow(false)
-    private val _mediaEvents = MutableSharedFlow<Unit>()
-    private val _qsExpanded = MutableStateFlow(false)
-
-    private val mediaScrim = FrameLayout(context).apply {
+    private val mediaScrim = FrameLayout(context.applicationContext).apply {
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
+        visibility = View.GONE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    private var mediaArtJob: Job? = null
-    private var isAlbumArtVisible = false
-    private val mediaFadeLevel = 40
+    fun getMediaArtScrim(): View = mediaScrim
 
-    init {
-        MSMHProxy.INSTANCE(context).addMediaMetadataListener(this)
-        setupStateObservers()
-    }
+    fun setSubjectAlpha(alpha: Float) {}
 
-    private fun setupStateObservers() {
-        coroutineScope.launch {
-            merge(
-                _dozing,
-                _keyguard,
-                _mediaEvents,
-                _qsExpanded,
-            ).collect { updateMediaVisibility() }
-        }
-        coroutineScope.launch {
-            _keyguard.flatMapLatest { isKeyguard ->
-                if (isKeyguard) flow {
-                    while (currentCoroutineContext().isActive) {
-                        emit(Unit)
-                        kotlinx.coroutines.delay(1000)
-                    }
-                } else flow { }
-            }.collect { updateMediaVisibility() }
-        }
-    }
+    fun setQsExpansion(expanded: Boolean) {}
 
-    private suspend fun shouldShowMediaArt(): Boolean {
-        val settingsEnabled = Settings.System.getInt(
-            context.contentResolver,
-            LS_MEDIA_ART_ENABLED,
-            0
-        ) == 1
+    fun setOnKeyguard(showing: Boolean) {}
 
-        val isPortrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-        val scrimStateKeyguard = scrimController.state.toString() == "KEYGUARD"
-        val mediaPlaying = MSMHProxy.INSTANCE(context).isMediaPlaying()
+    fun onDozingChanged(dozing: Boolean) {}
 
-        return settingsEnabled && !_dozing.value 
-            && isPortrait && scrimStateKeyguard 
-            && mediaPlaying && !_qsExpanded.value
-    }
-
-    fun updateMediaVisibility() {
-        coroutineScope.launch {
-            if (shouldShowMediaArt()) updateMediaArt() else cleanupResources()
-        }
-    }
-
-    private fun updateMediaArt() {
-        mediaArtJob?.cancel()
-        mediaArtJob = coroutineScope.launch {
-            processMediaArtwork().let { drawable ->
-                updateScrim(drawable)
-            }
-        }
-        mediaScrim.visibility = View.VISIBLE
-    }
-
-    private suspend fun processMediaArtwork(): LayerDrawable {
-        val metadata = MSMHProxy.INSTANCE(context).getMediaMetadata() ?: return LayerDrawable(arrayOf())
-        val bitmap = withContext(Dispatchers.IO) {
-            MSMHProxy.INSTANCE(context).getMediaBitmap()
-                ?: return@withContext null
-        } ?: return LayerDrawable(arrayOf())
-
-        val processedBitmap = withContext(Dispatchers.Default) {
-            getResizedBitmap(bitmap)
-        }
-
-        val fadeColor = ColorUtils.blendARGB(
-            Color.TRANSPARENT,
-            Color.BLACK,
-            mediaFadeLevel / 100f
-        )
-
-        return LayerDrawable(arrayOf(
-            BitmapDrawable(context.resources, processedBitmap),
-            ColorDrawable(fadeColor)
-        ))
-    }
-
-    private fun updateScrim(drawable: LayerDrawable) {
-        val metadata = MSMHProxy.INSTANCE(context).getMediaMetadata() ?: return
-        recycleDrawable(mediaScrim.background)
-        mediaScrim.background = drawable
-    }
-
-    private fun cleanupResources() {
-        mediaArtJob?.cancel()
-        recycleDrawable(mediaScrim.background)
-        mediaScrim.background = null
-        mediaScrim.visibility = View.GONE
-    }
-
-    private fun recycleDrawable(drawable: Drawable?) {
-        when (drawable) {
-            is BitmapDrawable -> drawable.bitmap?.recycle()
-            is LayerDrawable -> (0 until drawable.numberOfLayers).forEach {
-                recycleDrawable(drawable.getDrawable(it))
-            }
-        }
-    }
-
-    private fun getResizedBitmap(source: Bitmap): Bitmap {
-        val metrics = context.getSystemService<WindowManager>()!!.currentWindowMetrics
-        val bounds = metrics.bounds
-        val scaleFactor = maxOf(
-            bounds.width().toFloat() / source.width,
-            bounds.height().toFloat() / source.height
-        )
-        
-        val scaledBitmap = Bitmap.createScaledBitmap(
-            source,
-            (source.width * scaleFactor).roundToInt(),
-            (source.height * scaleFactor).roundToInt(),
-            true
-        )
-
-        return Bitmap.createBitmap(
-            scaledBitmap,
-            maxOf((scaledBitmap.width - bounds.width()) / 2, 0),
-            maxOf((scaledBitmap.height - bounds.height()) / 2, 0),
-            min(bounds.width(), scaledBitmap.width),
-            min(bounds.height(), scaledBitmap.height)
-        )
-    }
-
-    override fun onMediaMetadataChanged() {
-        _mediaEvents.tryEmit(Unit)
-    }
-
-    override fun onPlaybackStateChanged() {
-        _mediaEvents.tryEmit(Unit)
-    }
-
-    fun onDozingChanged(dozing: Boolean) {
-        _dozing.value = dozing
-    }
-
-    fun setOnKeyguard(active: Boolean) {
-        _keyguard.value = active
-    }
-
-    fun getMediaArtScrim() = mediaScrim
-
-    fun setSubjectAlpha(alpha: Float) {
-        mediaScrim.alpha = alpha
-    }
-    
-    fun setQsExpansion(expanded: Boolean) {
-        _qsExpanded.value = expanded
-    }
+    fun updateMediaVisibility() {}
 
     companion object {
-        private const val LS_MEDIA_ART_ENABLED = "ls_media_art_enabled"
-        
         @Volatile private var instance: MediaArtUtils? = null
 
         fun getInstance(context: Context): MediaArtUtils =

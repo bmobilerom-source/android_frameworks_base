@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2023-2024 The risingOS Android Project
+ * Copyright (C) 2026 BMobile
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,16 +16,16 @@
  */
 package com.android.systemui.util;
 
-import static com.android.systemui.statusbar.StatusBarState.KEYGUARD;
-
 import android.content.Context;
-import android.os.Handler;
 
 import com.android.systemui.Dependency;
-import com.android.systemui.plugins.statusbar.StatusBarStateController;
 import com.android.systemui.statusbar.phone.ScrimController;
-import com.android.systemui.statusbar.policy.KeyguardStateController;
 
+/**
+ * Former MediaArt bridge — inert. Lockscreen media art was removed from this ROM because
+ * MediaSessionManagerHelper always-on registration flooded system_server binders and killed
+ * SystemUI. Kept as a no-op stub so QSImpl / ScrimView call sites still compile.
+ */
 public class ScrimUtils {
 
     public enum ExpansionState {
@@ -33,52 +34,10 @@ public class ScrimUtils {
     }
 
     private static ScrimUtils instance;
-    private final Context mContext;
-    private final Handler mHandler;
     private final ScrimController mScrimController;
-    private final StatusBarStateController mStatusBarStateController;
-    private final KeyguardStateController mKeyguardStateController;
-    
-    private ExpansionState mExpansionState = ExpansionState.QS_NOT_EXPANDED;
-
-    private final KeyguardStateController.Callback mKeyguardStateCallback =
-            new KeyguardStateController.Callback() {
-                @Override
-                public void onKeyguardShowingChanged() {
-                    onKgShowingChanged(mKeyguardStateController.isShowing());
-                }
-                @Override
-                public void onKeyguardFadingAwayChanged() {
-                    onKgFadingAwayChanged();
-                }
-
-                @Override
-                public void onKeyguardGoingAwayChanged() {
-                    onKgGoingAwayChanged();
-                }
-            };
-
-    private final StatusBarStateController.StateListener mStatusBarStateListener =
-            new StatusBarStateController.StateListener() {
-                @Override
-                public void onStateChanged(int newState) {
-                }
-                @Override
-                public void onDozingChanged(boolean dozing) {
-                    onDozeChanged(dozing);
-                }
-            };
 
     private ScrimUtils(Context context) {
-        mContext = context.getApplicationContext();
-        mHandler = new Handler();
         mScrimController = Dependency.get(ScrimController.class);
-        mStatusBarStateController = Dependency.get(StatusBarStateController.class);
-        mStatusBarStateController.addCallback(mStatusBarStateListener);
-        mStatusBarStateListener.onDozingChanged(mStatusBarStateController.isDozing());
-        
-        mKeyguardStateController = Dependency.get(KeyguardStateController.class);
-        mKeyguardStateController.addCallback(mKeyguardStateCallback);
     }
 
     public static ScrimUtils getInstance(Context context) {
@@ -87,56 +46,14 @@ public class ScrimUtils {
         }
         return instance;
     }
-    
-    private MediaArtUtils getMediaInstance() {
-        return MediaArtUtils.Companion.getInstance(mContext);
-    }
-    
-    public void setViewAlpha(float subjectAlpha) {
-        getMediaInstance().setSubjectAlpha(subjectAlpha);
-    }
 
-    public void setQsExpansion(float expansion) {
-        ExpansionState state = expansion < 1
-                ? ExpansionState.QS_NOT_EXPANDED
-                : ExpansionState.QS_FULLY_EXPANDED;
-        if (state == mExpansionState) {
-            return;
-        }
-        mExpansionState = state;
-        if (mExpansionState == ExpansionState.QS_NOT_EXPANDED) {
-        } else if (mExpansionState == ExpansionState.QS_FULLY_EXPANDED) {
-        }
-        getMediaInstance().setQsExpansion(mExpansionState == ExpansionState.QS_FULLY_EXPANDED);
-    }
-    
+    public void setViewAlpha(float subjectAlpha) {}
+
+    public void setQsExpansion(float expansion) {}
+
     public void onScreenStateChange() {}
 
-    private void updateNotifContainerElements() {
-    }
-
-    public void onScrimDispatched() {
-        getMediaInstance().updateMediaVisibility();
-    }
-
-    private void onDozeChanged(boolean dozing) {
-        MediaArtUtils mediaArtUtils = getMediaInstance();
-        if (mediaArtUtils != null) {
-            mediaArtUtils.onDozingChanged(dozing);
-        }
-    }
-
-    private void onKgShowingChanged(boolean showing) {
-        getMediaInstance().setOnKeyguard(showing);
-    }
-
-    private void onKgFadingAwayChanged() {
-        getMediaInstance().setOnKeyguard(false);
-    }
-
-    private void onKgGoingAwayChanged() {
-        getMediaInstance().setOnKeyguard(false);
-    }
+    public void onScrimDispatched() {}
 
     public float getScrimBehindAlphaKeyguard() {
         return mScrimController.getScrimBehindAlpha();

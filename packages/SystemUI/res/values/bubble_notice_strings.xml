@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bubble_notice_content_description">Message bubble</string>
+    <string name="bubble_notice_open">Open</string>
+    <string name="bubble_notice_dismiss">Dismiss</string>
+    <string name="bubble_notice_reply">Reply</string>
+    <string name="bubble_notice_count_more">+%1$d</string>
+    <string name="bubble_notice_fallback_title">Notification</string>
+</resources>
