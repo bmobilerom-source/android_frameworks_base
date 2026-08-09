@@ -25,6 +25,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -46,6 +47,7 @@ constructor(
     val composeView: ComposeView = overlayRoot.requireViewById(R.id.bubble_notice_compose_view)
 
     private var attached = false
+    private var imeFocusEnabled = false
 
     fun attachIfNeeded(): Boolean {
         if (attached) {
@@ -72,6 +74,7 @@ constructor(
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                         WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 setFitInsetsTypes(0)
@@ -81,6 +84,7 @@ constructor(
             overlayRoot.visibility = View.VISIBLE
             windowManager.addView(overlayRoot, params)
             attached = true
+            imeFocusEnabled = false
             ensureComposeLifecycle()
             updateTouchableRegion(null)
             Log.i(TAG, "Bubble Notice overlay attached")
@@ -102,6 +106,7 @@ constructor(
         if (!attached) {
             return
         }
+        setImeFocusEnabled(false)
         if (overlayRoot.findViewTreeLifecycleOwner() != null) {
             ComposeInitializer.onDetachedFromWindow(overlayRoot)
         }
@@ -113,7 +118,57 @@ constructor(
         if (!attached) {
             return
         }
+        if (!visible) {
+            setImeFocusEnabled(false)
+        }
         overlayRoot.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * When composing an inline reply the overlay must accept focus so the IME can attach.
+     * Keep NOT_FOCUSABLE the rest of the time so we never steal keys from apps.
+     */
+    fun setImeFocusEnabled(enabled: Boolean) {
+        if (!attached) {
+            imeFocusEnabled = enabled
+            return
+        }
+        if (imeFocusEnabled == enabled) {
+            if (!enabled) {
+                hideIme()
+            }
+            return
+        }
+        imeFocusEnabled = enabled
+        val params = overlayRoot.layoutParams as? WindowManager.LayoutParams ?: return
+        if (enabled) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            params.softInputMode =
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            composeView.isFocusable = true
+            composeView.isFocusableInTouchMode = true
+        } else {
+            hideIme()
+            composeView.clearFocus()
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            params.softInputMode =
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        }
+        try {
+            windowManager.updateViewLayout(overlayRoot, params)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update IME focusability", e)
+        }
+    }
+
+    private fun hideIme() {
+        try {
+            val imm = context.getSystemService(InputMethodManager::class.java) ?: return
+            imm.hideSoftInputFromWindow(overlayRoot.windowToken, 0)
+        } catch (_: Exception) {
+        }
     }
 
     fun updateTouchableRegion(bounds: Rect?) {

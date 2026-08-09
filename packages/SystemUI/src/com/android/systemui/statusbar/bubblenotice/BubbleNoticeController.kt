@@ -19,11 +19,14 @@ package com.android.systemui.statusbar.bubblenotice
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -61,6 +64,7 @@ class BubbleNoticeController(
     /** Live SBNs keyed by stack key — action/reply intents must come from here. */
     private val activeSbns = LinkedHashMap<String, StatusBarNotification>()
     private var expandedKey: String? = null
+    private var composingReplyKey: String? = null
     private var stackOffsetXPx: Float = 0f
     private var stackOffsetYPx: Float = 0f
     private var started = false
@@ -167,6 +171,7 @@ class BubbleNoticeController(
         unregisterCallbacksIfNeeded()
         composeInitialized = false
         handler.post {
+            stopInlineReply()
             composeView.visibility = View.GONE
             overlayHost.setOverlayVisible(false)
             overlayHost.updateTouchableRegion(null)
@@ -207,6 +212,7 @@ class BubbleNoticeController(
             bubbles.clear()
             activeSbns.clear()
             expandedKey = null
+            stopInlineReply()
             // Drop notification/keyguard callbacks while disabled to avoid binder churn.
             unregisterCallbacksIfNeeded()
         } else {
@@ -222,6 +228,9 @@ class BubbleNoticeController(
             }
             if (expandedKey != null && !bubbles.containsKey(expandedKey)) {
                 expandedKey = null
+            }
+            if (composingReplyKey != null && !bubbles.containsKey(composingReplyKey)) {
+                stopInlineReply()
             }
         }
         publishUi()
@@ -283,12 +292,20 @@ class BubbleNoticeController(
         BubbleNoticeCallbacks(
             onBubbleTap = { key ->
                 handler.post {
-                    expandedKey = if (expandedKey == key) null else key
+                    if (expandedKey == key) {
+                        stopInlineReply()
+                        expandedKey = null
+                    } else {
+                        expandedKey = key
+                    }
                     publishUi()
                 }
             },
             onDismiss = { key ->
                 handler.post {
+                    if (composingReplyKey == key) {
+                        stopInlineReply()
+                    }
                     bubbles.remove(key)
                     activeSbns.remove(key)
                     if (expandedKey == key) {
@@ -298,18 +315,29 @@ class BubbleNoticeController(
                 }
             },
             onOpen = { key ->
-                handler.post { openConversation(key) }
+                handler.post {
+                    stopInlineReply()
+                    openConversation(key)
+                }
             },
             onReply = { key ->
-                // Reply actions need RemoteInput fill-in; without an inline composer the
-                // reliable path is opening the conversation activity.
-                handler.post { openConversation(key) }
+                handler.post { startInlineReply(key) }
+            },
+            onSendReply = { key, text ->
+                handler.post { sendInlineReply(key, text) }
+            },
+            onCancelReply = {
+                handler.post {
+                    stopInlineReply()
+                    publishUi()
+                }
             },
             onAction = { key, index ->
                 handler.post { fireNotificationAction(key, index) }
             },
             onCollapse = {
                 handler.post {
+                    stopInlineReply()
                     expandedKey = null
                     publishUi()
                 }
@@ -334,22 +362,119 @@ class BubbleNoticeController(
             },
         )
 
+    private fun startInlineReply(stackKey: String) {
+        val item = bubbles[stackKey]
+        if (item == null) {
+            return
+        }
+        if (!item.canInlineReply) {
+            // No RemoteInput — open the conversation instead.
+            openConversation(stackKey)
+            return
+        }
+        expandedKey = stackKey
+        composingReplyKey = stackKey
+        overlayHost.setImeFocusEnabled(true)
+        publishUi()
+    }
+
+    private fun stopInlineReply() {
+        if (composingReplyKey == null) {
+            overlayHost.setImeFocusEnabled(false)
+            return
+        }
+        composingReplyKey = null
+        overlayHost.setImeFocusEnabled(false)
+    }
+
+    private fun sendInlineReply(stackKey: String, text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) {
+            return
+        }
+        val sbn = activeSbns[stackKey]
+        val item = bubbles[stackKey]
+        val replyIndex = item?.replyActionIndex
+        if (sbn == null || replyIndex == null) {
+            Log.w(TAG, "Cannot send inline reply — missing live SBN/action for $stackKey")
+            openConversation(stackKey)
+            return
+        }
+        val action = sbn.notification.actions?.getOrNull(replyIndex)
+        val pendingIntent = action?.actionIntent
+        val remoteInputs = action?.remoteInputs
+        if (pendingIntent == null || remoteInputs == null || remoteInputs.isEmpty()) {
+            Log.w(TAG, "Reply action missing RemoteInput for $stackKey")
+            openConversation(stackKey)
+            return
+        }
+        val remoteInput =
+            remoteInputs.firstOrNull { it.allowFreeFormInput } ?: remoteInputs[0]
+        val results = Bundle().apply { putString(remoteInput.resultKey, trimmed) }
+        val fillInIntent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+        RemoteInput.addResultsToIntent(remoteInputs, fillInIntent, results)
+        RemoteInput.setResultsSource(fillInIntent, RemoteInput.SOURCE_FREE_FORM_INPUT)
+        try {
+            val options = ActivityOptions.makeBasic()
+            options.setPendingIntentBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+            )
+            pendingIntent.send(context, 0, fillInIntent, null, null, null, options.toBundle())
+            Log.i(TAG, "Sent inline reply for $stackKey")
+            stopInlineReply()
+            // Keep bubble briefly; the app usually cancels/updates the notification.
+            expandedKey = null
+            publishUi()
+            // Messaging apps rewrite the notification asynchronously after RemoteInput.
+            handler.postDelayed({ refreshBubbleFromActive(stackKey) }, 350L)
+            handler.postDelayed({ refreshBubbleFromActive(stackKey) }, 1200L)
+        } catch (e: Exception) {
+            Log.w(TAG, "Inline reply send failed for $stackKey", e)
+            // Fall back to opening the conversation so the user can still reply.
+            stopInlineReply()
+            openConversation(stackKey)
+        }
+    }
+
+    /** Pull the newest live SBN for this stack so preview text stays current. */
+    private fun refreshBubbleFromActive(stackKey: String) {
+        if (!started || !settings.enabled) {
+            return
+        }
+        val pkg = stackKey.removePrefix("pkg:")
+        try {
+            val newest =
+                notificationListener.activeNotifications
+                    ?.filter {
+                        it.packageName == pkg && BubbleNoticeRules.shouldHandle(it, settings)
+                    }
+                    ?.maxByOrNull { it.postTime }
+            if (newest != null) {
+                upsertBubble(newest, isUpdate = true)
+                publishUi()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to refresh bubble after reply for $stackKey", e)
+        }
+    }
+
     private fun openConversation(stackKey: String) {
         val sbn = activeSbns[stackKey]
         val contentIntent =
             sbn?.notification?.contentIntent ?: bubbles[stackKey]?.contentIntent
         if (launchPendingIntent(contentIntent, "open:$stackKey")) {
+            stopInlineReply()
             if (expandedKey == stackKey) {
                 expandedKey = null
                 publishUi()
             }
             return
         }
-        // Last resort: fire the reply action (still may no-op without RemoteInput).
         val replyIndex = bubbles[stackKey]?.replyActionIndex
         if (sbn != null && replyIndex != null) {
             val replyIntent = sbn.notification.actions?.getOrNull(replyIndex)?.actionIntent
             if (launchPendingIntent(replyIntent, "reply-action:$stackKey")) {
+                stopInlineReply()
                 if (expandedKey == stackKey) {
                     expandedKey = null
                     publishUi()
@@ -363,7 +488,6 @@ class BubbleNoticeController(
         val liveIntent = sbn?.notification?.actions?.getOrNull(index)?.actionIntent
         val cachedIntent = bubbles[stackKey]?.actions?.getOrNull(index)?.pendingIntent
         if (launchPendingIntent(liveIntent ?: cachedIntent, "action:$stackKey:$index")) {
-            // Broadcast actions (e.g. Mark as read) often cancel the notification shortly.
             Log.d(TAG, "Fired notification action $index for $stackKey")
         }
     }
@@ -374,7 +498,6 @@ class BubbleNoticeController(
             return false
         }
         try {
-            // Prefer the simple overload — associated ComposeView can break BAL / send paths.
             activityStarter.startPendingIntentDismissingKeyguard(intent)
             return true
         } catch (e: Exception) {
@@ -396,11 +519,15 @@ class BubbleNoticeController(
     private fun publishUi() {
         val show = canShowUi() && bubbles.isNotEmpty()
         val list = bubbles.values.toList().asReversed()
+        if (!show) {
+            stopInlineReply()
+        }
         uiState.value =
             BubbleNoticeUiState(
                 visible = show,
                 bubbles = list,
                 expandedKey = if (show) expandedKey else null,
+                composingReplyKey = if (show) composingReplyKey else null,
                 offsetXPx = stackOffsetXPx,
                 offsetYPx = stackOffsetYPx,
             )
@@ -440,6 +567,9 @@ class BubbleNoticeController(
             if (expandedKey == oldest) {
                 expandedKey = null
             }
+            if (composingReplyKey == oldest) {
+                stopInlineReply()
+            }
         }
     }
 
@@ -447,29 +577,33 @@ class BubbleNoticeController(
         val notification = sbn.notification
         val extras = notification.extras
         val appLabel = loadAppLabel(sbn.packageName)
+        val preview = extractMessagePreview(notification)
         val title =
-            extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            preview.title
+                ?: extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
                 ?: existing?.title
                 ?: appLabel
-        var text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-        val messaging =
-            androidx.core.app.NotificationCompat.MessagingStyle
-                .extractMessagingStyleFromNotification(notification)
-        if (messaging != null && messaging.messages.isNotEmpty()) {
-            text = messaging.messages.joinToString("\n") { it.text?.toString() ?: "" }
+        var text = preview.text
+        if (text.isBlank()) {
+            text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         }
         if (text.isBlank()) {
-            text = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-                ?: context.getString(R.string.bubble_notice_fallback_title)
+            text = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
+        }
+        if (text.isBlank()) {
+            // Never keep a stale first-message preview when the notification was rewritten.
+            text = context.getString(R.string.bubble_notice_fallback_title)
         }
         val actions = ArrayList<BubbleNoticeAction>()
         var replyIndex: Int? = null
+        var canInlineReply = false
         notification.actions?.forEachIndexed { index, action ->
             val label = action.title?.toString() ?: return@forEachIndexed
             val isReply = isReplyAction(action)
             actions.add(BubbleNoticeAction(label, action.actionIntent, isReply))
             if (isReply && replyIndex == null) {
                 replyIndex = index
+                canInlineReply = !action.remoteInputs.isNullOrEmpty()
             }
         }
         return BubbleNoticeItem(
@@ -482,9 +616,47 @@ class BubbleNoticeController(
             contentIntent = notification.contentIntent,
             actions = actions,
             replyActionIndex = replyIndex,
+            canInlineReply = canInlineReply,
             count = 1,
         )
     }
+
+    /**
+     * Bubble previews must show the *newest* MessagingStyle lines. Joining from the oldest
+     * message makes later replies/incoming texts look "stuck" on the first message when
+     * Compose Text ellipsizes to a few lines.
+     */
+    private fun extractMessagePreview(notification: Notification): MessagePreview {
+        val messaging =
+            androidx.core.app.NotificationCompat.MessagingStyle
+                .extractMessagingStyleFromNotification(notification)
+        if (messaging != null && messaging.messages.isNotEmpty()) {
+            val conversationTitle =
+                messaging.conversationTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            val latest = messaging.messages.takeLast(MAX_PREVIEW_MESSAGES)
+            val preview =
+                latest
+                    .mapNotNull { msg ->
+                        val body = msg.text?.toString()?.trim().orEmpty()
+                        if (body.isEmpty()) {
+                            return@mapNotNull null
+                        }
+                        val sender = msg.person?.name?.toString()?.trim()
+                        if (!sender.isNullOrEmpty() && latest.size > 1) {
+                            "$sender: $body"
+                        } else {
+                            body
+                        }
+                    }
+                    .joinToString("\n")
+            if (preview.isNotEmpty()) {
+                return MessagePreview(conversationTitle, preview)
+            }
+        }
+        return MessagePreview(title = null, text = "")
+    }
+
+    private data class MessagePreview(val title: String?, val text: String)
 
     private fun isReplyAction(action: Notification.Action): Boolean {
         if (action.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY) {
@@ -558,6 +730,9 @@ class BubbleNoticeController(
                     false
                 }
             if (!stillActive) {
+                if (composingReplyKey == stackKey) {
+                    stopInlineReply()
+                }
                 bubbles.remove(stackKey)
                 activeSbns.remove(stackKey)
                 if (expandedKey == stackKey) {
@@ -643,5 +818,6 @@ class BubbleNoticeController(
 
     companion object {
         private const val TAG = "BubbleNoticeController"
+        private const val MAX_PREVIEW_MESSAGES = 3
     }
 }

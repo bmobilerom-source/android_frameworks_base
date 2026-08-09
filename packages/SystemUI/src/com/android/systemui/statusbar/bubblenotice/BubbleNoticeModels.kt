@@ -45,6 +45,8 @@ data class BubbleNoticeItem(
     val contentIntent: PendingIntent?,
     val actions: List<BubbleNoticeAction> = emptyList(),
     val replyActionIndex: Int? = null,
+    /** True when the reply action carries RemoteInput (inline reply possible). */
+    val canInlineReply: Boolean = false,
     val count: Int = 1,
 )
 
@@ -52,6 +54,8 @@ data class BubbleNoticeUiState(
     val visible: Boolean = false,
     val bubbles: List<BubbleNoticeItem> = emptyList(),
     val expandedKey: String? = null,
+    /** When set, that bubble shows the inline reply composer. */
+    val composingReplyKey: String? = null,
     /** Drag offset from the default top-right stack position (px). */
     val offsetXPx: Float = 0f,
     val offsetYPx: Float = 0f,

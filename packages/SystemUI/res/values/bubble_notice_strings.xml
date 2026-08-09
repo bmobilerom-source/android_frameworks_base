@@ -4,6 +4,9 @@
     <string name="bubble_notice_open">Open</string>
     <string name="bubble_notice_dismiss">Dismiss</string>
     <string name="bubble_notice_reply">Reply</string>
+    <string name="bubble_notice_send">Send</string>
+    <string name="bubble_notice_cancel_reply">Cancel</string>
+    <string name="bubble_notice_reply_hint">Type a message</string>
     <string name="bubble_notice_count_more">+%1$d</string>
     <string name="bubble_notice_fallback_title">Notification</string>
 </resources>
