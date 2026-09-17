@@ -4368,10 +4368,44 @@
   <java-symbol type="string" name="battery_saver_charged_notification_summary" />
   <java-symbol type="string" name="bmobile_alerter_battery_saver_text" />
   <java-symbol type="string" name="bmobile_alerter_battery_saver_title" />
+  <java-symbol type="string" name="bmobile_alerter_battery_low_text" />
+  <java-symbol type="string" name="bmobile_alerter_battery_low_title" />
+  <java-symbol type="string" name="bmobile_alerter_cast_text" />
+  <java-symbol type="string" name="bmobile_alerter_cast_title" />
+  <java-symbol type="string" name="bmobile_alerter_charging_text" />
+  <java-symbol type="string" name="bmobile_alerter_charging_title" />
+  <java-symbol type="string" name="bmobile_alerter_fully_charged_text" />
+  <java-symbol type="string" name="bmobile_alerter_fully_charged_title" />
+  <java-symbol type="string" name="bmobile_alerter_open_settings" />
+  <java-symbol type="string" name="bmobile_alerter_ota_available_text" />
+  <java-symbol type="string" name="bmobile_alerter_ota_available_title" />
+  <java-symbol type="string" name="bmobile_alerter_ota_downloading_text" />
+  <java-symbol type="string" name="bmobile_alerter_ota_downloading_title" />
+  <java-symbol type="string" name="bmobile_alerter_ota_finalizing_text" />
+  <java-symbol type="string" name="bmobile_alerter_ota_finalizing_title" />
   <java-symbol type="string" name="bmobile_alerter_ota_later" />
   <java-symbol type="string" name="bmobile_alerter_ota_reboot" />
   <java-symbol type="string" name="bmobile_alerter_ota_text" />
   <java-symbol type="string" name="bmobile_alerter_ota_title" />
+  <java-symbol type="string" name="bmobile_alerter_storage_low_text" />
+  <java-symbol type="string" name="bmobile_alerter_storage_low_title" />
+  <java-symbol type="string" name="bmobile_alerter_usb_text" />
+  <java-symbol type="string" name="bmobile_alerter_usb_title" />
+  <java-symbol type="string" name="bmobile_alerter_view_details" />
+  <java-symbol type="string" name="bmobile_alerter_vpn_title" />
+  <java-symbol type="string" name="bmobile_alerter_vpn_text" />
+  <java-symbol type="string" name="bmobile_alerter_hotspot_title" />
+  <java-symbol type="string" name="bmobile_alerter_hotspot_text" />
+  <java-symbol type="string" name="bmobile_alerter_dnd_title" />
+  <java-symbol type="string" name="bmobile_alerter_dnd_text" />
+  <java-symbol type="string" name="bmobile_alerter_usb_debug_title" />
+  <java-symbol type="string" name="bmobile_alerter_usb_debug_text" />
+  <java-symbol type="string" name="bmobile_alerter_cmas_title" />
+  <java-symbol type="string" name="bmobile_alerter_cmas_text" />
+  <java-symbol type="string" name="bmobile_alerter_thermal_title" />
+  <java-symbol type="string" name="bmobile_alerter_thermal_text" />
+  <java-symbol type="string" name="bmobile_alerter_no_service_title" />
+  <java-symbol type="string" name="bmobile_alerter_no_service_text" />
   <java-symbol type="string" name="dynamic_mode_notification_channel_name" />
   <java-symbol type="string" name="dynamic_mode_notification_title" />
   <java-symbol type="string" name="dynamic_mode_notification_title_v2" />

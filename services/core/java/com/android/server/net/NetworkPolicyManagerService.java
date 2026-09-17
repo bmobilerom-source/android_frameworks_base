@@ -2003,6 +2003,11 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
 
                 final Intent viewIntent = buildViewDataUsageIntent(res, policy.template);
                 setContentIntent(builder, viewIntent);
+                final PendingIntent viewPendingIntent = PendingIntent.getActivity(
+                        mContext, policy.hashCode(), viewIntent,
+                        FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
+                com.android.server.bmobile.BmobileSystemAlerterHooks.showDataUsageWarning(
+                        mContext, title, body, viewPendingIntent);
                 break;
             }
             case TYPE_LIMIT: {

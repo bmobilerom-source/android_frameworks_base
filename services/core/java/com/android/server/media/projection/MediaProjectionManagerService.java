@@ -314,6 +314,7 @@ public final class MediaProjectionManagerService extends SystemService
         mProjectionToken = projection.asBinder();
         mProjectionGrant = projection;
         dispatchStart(projection);
+        com.android.server.bmobile.BmobileSystemAlerterHooks.showScreenCasting(mContext);
     }
 
     private void stopProjectionLocked(
@@ -331,6 +332,7 @@ public final class MediaProjectionManagerService extends SystemService
         mProjectionToken = null;
         mProjectionGrant = null;
         dispatchStop(projection);
+        com.android.server.bmobile.BmobileSystemAlerterHooks.hideScreenCasting(mContext);
     }
 
     @VisibleForTesting

@@ -3698,9 +3698,24 @@ public class NotificationManagerService extends SystemService {
         forwardBmobileAlerter(sanitized);
     }
 
+    void hideBmobileAlerterFromSystem(String pkg, String token) {
+        if (pkg == null) {
+            return;
+        }
+        if (SystemProperties.getBoolean(PROP_DISABLE_BMOBILE_ALERTER, false)) {
+            return;
+        }
+        if (mStatusBar != null) {
+            mStatusBar.hideBmobileAlerter(pkg, token);
+        }
+    }
+
     private void forwardBmobileAlerter(BmobileAlerterRequest request) {
         if (mStatusBar != null) {
             mStatusBar.showBmobileAlerter(request);
+        } else {
+            Slog.w(TAG, "BmobileAlerter dropped — StatusBar not ready pkg="
+                    + request.packageName + " token=" + request.token);
         }
     }
 
@@ -7955,6 +7970,12 @@ public class NotificationManagerService extends SystemService {
         public void showBmobileAlerterFromSystem(BmobileAlerterRequest request) {
             checkCallerIsSystem();
             NotificationManagerService.this.showBmobileAlerterFromSystem(request);
+        }
+
+        @Override
+        public void hideBmobileAlerterFromSystem(String pkg, String token) {
+            checkCallerIsSystem();
+            NotificationManagerService.this.hideBmobileAlerterFromSystem(pkg, token);
         }
     };
 

@@ -85,4 +85,7 @@ public interface NotificationManagerInternal {
 
     /** Show a vendor SystemUI top alert banner from system_server (OTA, battery saver, etc.). */
     void showBmobileAlerterFromSystem(android.app.BmobileAlerterRequest request);
+
+    /** Hide a vendor SystemUI top alert banner shown from system_server. */
+    void hideBmobileAlerterFromSystem(String pkg, String token);
 }

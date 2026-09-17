@@ -995,6 +995,7 @@
         android:label="@string/permlab_showBmobileSystemAlert"
         android:description="@string/permdesc_showBmobileSystemAlert"
         android:protectionLevel="signature|privileged" />
+    <protected-broadcast android:name="com.bmobile.action.SYSTEM_EMERGENCY_ALERT" />
 
     <!-- Used for runtime permissions related to user's SMS messages. -->
     <permission-group android:name="android.permission-group.SMS"
