@@ -5453,6 +5453,20 @@ public final class Settings {
                 "haptic_feedback_intensity";
 
         /**
+         * Intensity of haptic feedback while dragging brightness and volume sliders.
+         *
+         * <b>Values:</b><br/>
+         * 0 - Off<br/>
+         * 1 - Light<br/>
+         * 2 - Medium<br/>
+         * 3 - Strong
+         * @hide
+         */
+        @Readable
+        public static final String SLIDER_HAPTICS_INTENSITY =
+                "slider_haptics_intensity";
+
+        /**
          * The intensity of haptic feedback vibrations for interaction with hardware components from
          * the device, like buttons and sensors, if configurable.
          *
@@ -12275,6 +12289,14 @@ public final class Settings {
         @Readable
         public static final String BMOBILE_AP_SAVED_TRUST_USB =
                 "bmobile_ap_saved_trust_usb";
+
+        /**
+         * Set to 1 after STREAM_RING indices below the audible floor have been lifted.
+         * @hide
+         */
+        @Readable
+        public static final String BMOBILE_RING_VOLUME_AUDIBLE_FLOOR =
+                "bmobile_ring_volume_audible_floor";
 
         /**
          * System-wide ad blocking enabled

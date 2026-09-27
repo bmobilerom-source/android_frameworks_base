@@ -83,7 +83,7 @@ fun IosVerticalVolumeSlider(
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastTickMs >= 45L) {
             lastTickMs = now
-            QsTileHaptics.performTick(vibrator)
+            QsTileHaptics.performTick(context, vibrator)
         }
     }
 

@@ -93,7 +93,8 @@ class BrightnessSlider(context: Context, attrs: AttributeSet? = null) :
     override fun onUserSwipe() {
         setBrightnessFromUser()
         // Match Compose slider tick intensity (was hard-coded 0 / disabled).
-        performSliderHaptics(2)
+        performSliderHaptics(
+            com.android.systemui.haptics.slider.SliderHaptics.getIntensity(context))
     }
 
     override fun onUserInteractionEnd() {}

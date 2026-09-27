@@ -95,6 +95,7 @@ public class SystemSettings {
                 Settings.System.NOTIFICATION_VIBRATION_INTENSITY,
                 Settings.System.RING_VIBRATION_INTENSITY,
                 Settings.System.HAPTIC_FEEDBACK_INTENSITY,
+                Settings.System.SLIDER_HAPTICS_INTENSITY,
                 Settings.System.HARDWARE_HAPTIC_FEEDBACK_INTENSITY,
                 Settings.System.KEYBOARD_VIBRATION_ENABLED,
                 Settings.System.HAPTIC_FEEDBACK_ENABLED,

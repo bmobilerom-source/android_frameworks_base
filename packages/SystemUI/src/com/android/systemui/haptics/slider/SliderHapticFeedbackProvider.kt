@@ -31,6 +31,11 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Listener of slider events that triggers haptic feedback.
@@ -49,6 +54,8 @@ class SliderHapticFeedbackProvider(
     private val clock: com.android.systemui.util.time.SystemClock,
 ) : SliderStateListener {
 
+    private var dragVibrationJob: Job? = null
+
     private val velocityAccelerateInterpolator =
         AccelerateInterpolator(config.velocityInterpolatorFactor)
     private val positionAccelerateInterpolator =
@@ -59,6 +66,7 @@ class SliderHapticFeedbackProvider(
 
     private val lowTickDurationMs =
         vibratorHelper.getPrimitiveDurations(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)[0]
+            .takeIf { it > 0 } ?: FALLBACK_TICK_DURATION_MS
     private var hasVibratedAtLowerBookend = false
     private var hasVibratedAtUpperBookend = false
 
@@ -81,11 +89,8 @@ class SliderHapticFeedbackProvider(
                 )
             msdlPlayer.playToken(MSDLToken.DRAG_THRESHOLD_INDICATOR_LIMIT, properties)
         } else {
-            val vibration =
-                VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, powerScale)
-                    .compose()
-            vibratorHelper.vibrate(vibration, VIBRATION_ATTRIBUTES_PIPELINING)
+            val effect = SliderHaptics.edgeEffect(SliderHaptics.getIntensity(null)) ?: return
+            vibratorHelper.vibrate(effect, VIBRATION_ATTRIBUTES_PIPELINING)
         }
     }
 
@@ -133,6 +138,7 @@ class SliderHapticFeedbackProvider(
             return
         }
 
+        if (!SliderHaptics.isEnabled(null)) return
         val powerScale = scaleOnDragTexture(absoluteVelocity, normalizedSliderProgress)
 
         // Deliver haptic feedback
@@ -156,10 +162,7 @@ class SliderHapticFeedbackProvider(
                 InteractionProperties.DynamicVibrationScale(scale, VIBRATION_ATTRIBUTES_PIPELINING)
             msdlPlayer.playToken(MSDLToken.DRAG_INDICATOR_DISCRETE, properties)
         } else {
-            val effect =
-                VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, scale)
-                    .compose()
+            val effect = SliderHaptics.dragEffect(SliderHaptics.getIntensity(null)) ?: return
             vibratorHelper.vibrate(effect, VIBRATION_ATTRIBUTES_PIPELINING)
         }
     }
@@ -170,11 +173,15 @@ class SliderHapticFeedbackProvider(
                 InteractionProperties.DynamicVibrationScale(scale, VIBRATION_ATTRIBUTES_PIPELINING)
             msdlPlayer.playToken(MSDLToken.DRAG_INDICATOR_CONTINUOUS, properties)
         } else {
-            val composition = VibrationEffect.startComposition()
-            repeat(config.numberOfLowTicks) {
-                composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, scale)
-            }
-            vibratorHelper.vibrate(composition.compose(), VIBRATION_ATTRIBUTES_PIPELINING)
+            val effect = SliderHaptics.dragEffect(SliderHaptics.getIntensity(null)) ?: return
+            dragVibrationJob?.cancel()
+            dragVibrationJob =
+                CoroutineScope(Dispatchers.Default).launch {
+                    repeat(config.numberOfLowTicks) {
+                        vibratorHelper.vibrate(effect, VIBRATION_ATTRIBUTES_PIPELINING)
+                        delay(DRAG_TICK_INTERVAL_MS)
+                    }
+                }
         }
     }
 
@@ -214,6 +221,8 @@ class SliderHapticFeedbackProvider(
     override fun onHandleAcquiredByTouch() {}
 
     override fun onHandleReleasedFromTouch() {
+        dragVibrationJob?.cancel()
+        dragVibrationJob = null
         dragTextureLastProgress = -1f
     }
 
@@ -242,6 +251,8 @@ class SliderHapticFeedbackProvider(
     override fun onSelectAndArrow(@FloatRange(from = 0.0, to = 1.0) progress: Float) {}
 
     private companion object {
+        const val FALLBACK_TICK_DURATION_MS = 9
+        const val DRAG_TICK_INTERVAL_MS = 80L
         private val VIBRATION_ATTRIBUTES_PIPELINING =
             VibrationAttributes.Builder()
                 .setUsage(VibrationAttributes.USAGE_TOUCH)

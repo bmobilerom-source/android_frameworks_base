@@ -27,8 +27,6 @@ import java.lang.reflect.Field
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.os.UserHandle
-import android.provider.Settings
 import android.util.AttributeSet
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
@@ -91,9 +89,8 @@ class VolumeSlider(context: Context, attrs: AttributeSet? = null) : VerticalSlid
             override fun onUserSwipe() {
                 isUserAdjusting = true
                 setVolumeFromProgress()
-                val volHapticsIntensity = Settings.System.getIntForUser(context.getContentResolver(),
-                        "volume_slider_haptics_intensity", 2, UserHandle.USER_CURRENT)
-                performSliderHaptics(volHapticsIntensity.coerceAtLeast(2))
+                performSliderHaptics(
+                    com.android.systemui.haptics.slider.SliderHaptics.getIntensity(context))
             }
         })
     }

@@ -16,19 +16,21 @@
 
 package com.android.systemui.qs
 
+import android.content.Context
 import android.os.SystemProperties
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.HapticFeedbackConstants
 import android.view.View
+import com.android.systemui.haptics.slider.SliderHaptics
 
 object QsTileHaptics {
     private const val PRESS_HAPTIC_DURATION_MS = 140L
     private const val PRESS_HAPTIC_AMPLITUDE = 255
     private const val RELEASE_HAPTIC_DURATION_MS = 70L
     private const val RELEASE_HAPTIC_AMPLITUDE = 220
-    private const val TICK_HAPTIC_DURATION_MS = 35L
-    private const val TICK_HAPTIC_AMPLITUDE = 180
+    private const val TICK_HAPTIC_DURATION_MS = 50L
+    private const val TICK_HAPTIC_AMPLITUDE = 255
     private const val CLICK_HAPTIC_DURATION_MS = 90L
     private const val CLICK_HAPTIC_AMPLITUDE = 255
 
@@ -76,11 +78,30 @@ object QsTileHaptics {
 
     /** Short tick while dragging brightness/volume sliders. */
     fun performTick(vibrator: Vibrator?) {
+        performTick(null, vibrator)
+    }
+
+    /** Short tick while dragging brightness/volume sliders. */
+    fun performTick(context: Context?, vibrator: Vibrator?) {
         if (!isHapticEnabled()) {
             return
         }
-        vibrator?.vibrate(
-            VibrationEffect.createOneShot(TICK_HAPTIC_DURATION_MS, TICK_HAPTIC_AMPLITUDE)
-        )
+        val intensity = SliderHaptics.getIntensity(context)
+        if (intensity == Vibrator.VIBRATION_INTENSITY_OFF) {
+            return
+        }
+        val amplitude =
+            when (intensity) {
+                Vibrator.VIBRATION_INTENSITY_LOW -> 160
+                Vibrator.VIBRATION_INTENSITY_HIGH -> 255
+                else -> TICK_HAPTIC_AMPLITUDE
+            }
+        val durationMs =
+            when (intensity) {
+                Vibrator.VIBRATION_INTENSITY_LOW -> 35L
+                Vibrator.VIBRATION_INTENSITY_HIGH -> 70L
+                else -> TICK_HAPTIC_DURATION_MS
+            }
+        vibrator?.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
     }
 }

@@ -39,7 +39,7 @@ class QsSliderHaptics(
         val now = SystemClock.uptimeMillis()
         if (now - lastTickMs >= TICK_INTERVAL_MS) {
             lastTickMs = now
-            QsTileHaptics.performTick(vibrator)
+            QsTileHaptics.performTick(view.context, vibrator)
         }
     }
 
