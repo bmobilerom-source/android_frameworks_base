@@ -16,91 +16,90 @@
 
 package com.android.internal.util;
 
-import android.util.JsonReader;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.util.Log;
 
-
-import java.io.InputStreamReader;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Helper functions for uploading to hastebin.com
+ * Uploads crash text to paste.rs (hastebin.com now requires a paid API token).
  */
 public final class HastebinUtils {
     private static final String TAG = "HastebinUtils";
-    private static final String BASE_URL = "https://hastebin.com";
-    private static final String API_URL = String.format("%s/documents", BASE_URL);
+    private static final String API_URL = "https://paste.rs";
+    private static final int CONNECT_TIMEOUT_MS = 15000;
+    private static final int READ_TIMEOUT_MS = 20000;
     private static Handler handler;
 
     private HastebinUtils() {
     }
 
-    /**
-     * Uploads {@code content} to hastebin.com
-     * 
-     * @param content the content to upload to hastebin.com
-     * @param callback the callback to call on success / failure
-     */
     public static void upload(String content, UploadResultCallback callback) {
-        getHandler().post(new Runnable() {
-            @Override
-            public void run() {
+        if (content == null || content.isEmpty()) {
+            callback.onFail("Empty crash log", new HastebinException("Empty crash log"));
+            return;
+        }
+        getHandler().post(() -> {
+            try {
+                HttpsURLConnection connection =
+                        (HttpsURLConnection) new URL(API_URL).openConnection();
                 try {
-                    HttpsURLConnection urlConnection = (HttpsURLConnection) new URL(API_URL).openConnection();
-                    try {
-                        urlConnection.setRequestProperty("Accept-Charset", "UTF-8");
-                        urlConnection.setDoOutput(true);
-
-                        try (OutputStream output = urlConnection.getOutputStream()) {
-                            output.write(content.getBytes("UTF-8"));
-                        }
-                        String key = "";
-                        try (JsonReader reader = new JsonReader(
-                                new InputStreamReader(urlConnection.getInputStream(), "UTF-8"))) {
-                            reader.beginObject();
-                            while (reader.hasNext()) {
-                                String name = reader.nextName();
-                                if (name.equals("key")) {
-                                    key = reader.nextString();
-                                    break;
-                                } else {
-                                    reader.skipValue();
-                                }
-                            }
-                            reader.endObject();
-                        }
-                        if (!key.isEmpty()) {
-                            callback.onSuccess(getUrl(key));
-                        } else {
-                            String msg = "Failed to upload to Hastebin: No key retrieved";
-                            callback.onFail(msg, new HastebinException(msg));
-                        }
-                    } finally {
-                        urlConnection.disconnect();
+                    connection.setRequestMethod("POST");
+                    connection.setDoOutput(true);
+                    connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                    connection.setReadTimeout(READ_TIMEOUT_MS);
+                    connection.setRequestProperty("Content-Type", "text/plain; charset=UTF-8");
+                    connection.setRequestProperty("User-Agent", "BMobile-ErrorReport/1.0");
+                    byte[] body = content.getBytes(StandardCharsets.UTF_8);
+                    connection.setFixedLengthStreamingMode(body.length);
+                    try (OutputStream output = connection.getOutputStream()) {
+                        output.write(body);
                     }
-                } catch (Exception e) {
-                    callback.onFail("Failed to upload to hastebin.com", e);
+                    final int code = connection.getResponseCode();
+                    InputStream stream = code >= 400
+                            ? connection.getErrorStream()
+                            : connection.getInputStream();
+                    String response = readFully(stream).trim();
+                    if (code >= 200 && code < 300 && response.startsWith("https://")) {
+                        callback.onSuccess(response.split("\\s")[0]);
+                    } else {
+                        String msg = "paste.rs HTTP " + code + ": " + response;
+                        callback.onFail(msg, new HastebinException(msg));
+                    }
+                } finally {
+                    connection.disconnect();
                 }
+            } catch (Exception e) {
+                Log.w(TAG, "Upload failed", e);
+                callback.onFail("Failed to upload crash log", e);
             }
         });
     }
 
-    /**
-     * Get the view URL from a key
-     */
-    private static String getUrl(String key) {
-        return String.format("%s/%s", BASE_URL, key);
+    private static String readFully(InputStream stream) throws java.io.IOException {
+        if (stream == null) {
+            return "";
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = stream.read(buf)) != -1) {
+            out.write(buf, 0, n);
+        }
+        return out.toString(StandardCharsets.UTF_8.name());
     }
 
     private static Handler getHandler() {
         if (handler == null) {
             HandlerThread handlerThread = new HandlerThread("HastebinThread");
-            if (!handlerThread.isAlive())
-                handlerThread.start();
+            handlerThread.start();
             handler = new Handler(handlerThread.getLooper());
         }
         return handler;

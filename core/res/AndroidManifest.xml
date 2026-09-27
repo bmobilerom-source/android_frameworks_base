@@ -950,7 +950,11 @@
     <permission android:name="com.android.permission.START_FREEFORM"
                 android:protectionLevel="signature|privileged" />
 
-    <!-- ====================================================================== -->
+    <!-- @hide LMO freeform; granted to platform SystemUI and LMO packages. -->
+    <permission android:name="com.libremobileos.permission.START_FREEFORM"
+                android:protectionLevel="signature|privileged" />
+
+    <protected-broadcast android:name="org.rising.intent.START_MINI_WINDOW" />
     <!-- Permissions for accessing user's calendar                              -->
     <!-- ====================================================================== -->
     <eat-comment />

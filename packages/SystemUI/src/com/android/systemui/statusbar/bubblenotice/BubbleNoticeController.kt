@@ -232,6 +232,9 @@ class BubbleNoticeController(
             if (composingReplyKey != null && !bubbles.containsKey(composingReplyKey)) {
                 stopInlineReply()
             }
+            // Re-scan active notifications whenever settings flip on or the allowlist
+            // changes — otherwise bubbles only appear after the next fresh post.
+            seedFromActiveNotifications()
         }
         publishUi()
     }

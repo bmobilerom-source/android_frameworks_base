@@ -5228,6 +5228,39 @@ public final class Settings {
         public static final String PEAK_REFRESH_RATE = "peak_refresh_rate";
 
         /**
+         * Whether to use pop-up (LMO freeform) for notification content launch in portrait.
+         * @hide
+         */
+        public static final String POP_UP_NOTIFICATION_JUMP_PORTRAIT =
+                "pop_up_notification_jump_portrait";
+
+        /**
+         * Whether to use pop-up (LMO freeform) for notification content launch in landscape.
+         * @hide
+         */
+        public static final String POP_UP_NOTIFICATION_JUMP_LANDSCAPE =
+                "pop_up_notification_jump_landscape";
+
+        /**
+         * Comma-separated packages blocked from notification pop-up launch.
+         * @hide
+         */
+        public static final String POP_UP_NOTIFICATION_BLACKLIST =
+                "pop_up_notification_blacklist";
+
+        /**
+         * Pop-up dimmer single tap: 0 pin, 1 exit, 2 none.
+         * @hide
+         */
+        public static final String POP_UP_SINGLE_TAP_ACTION = "pop_up_single_tap_action";
+
+        /**
+         * Pop-up dimmer double tap: 0 pin, 1 exit, 2 none.
+         * @hide
+         */
+        public static final String POP_UP_DOUBLE_TAP_ACTION = "pop_up_double_tap_action";
+
+        /**
          * Control lock behavior on fold
          *
          * If this isn't set, the system falls back to a device specific default.

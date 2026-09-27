@@ -187,7 +187,7 @@ final class AppErrorDialog extends BaseErrorDialog implements View.OnClickListen
                 mHandler.obtainMessage(FORCE_QUIT_AND_REPORT).sendToTarget();
                 break;
             case com.android.internal.R.id.aerr_copy:
-                postToHastebinAndCopyURL();
+                copyLogThenUploadUrl();
                 mHandler.obtainMessage(FORCE_QUIT).sendToTarget();
                 break;
             case com.android.internal.R.id.aerr_close:
@@ -204,21 +204,31 @@ final class AppErrorDialog extends BaseErrorDialog implements View.OnClickListen
         }
     }
 
-    private void postToHastebinAndCopyURL() {
-        // Post to hastebin.com
+    private void copyLogThenUploadUrl() {
+        final Context context = getContext();
+        if (mPaste != null && !mPaste.isEmpty()) {
+            ClipboardManager clipboard =
+                    (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("Crash log", mPaste));
+        }
         HastebinUtils.upload(mPaste, new UploadResultCallback() {
+            @Override
             public void onSuccess(String url) {
-                // Copy to clipboard
-                ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-                clipboard.setPrimaryClip(ClipData.newPlainText("Log URL", url));
-
-                // Show toast
-                Toast.makeText(getContext(), com.android.internal.R.string.url_copy_success, Toast.LENGTH_LONG).show();
+                mHandler.post(() -> {
+                    ClipboardManager clipboard =
+                            (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Log URL", url));
+                    Toast.makeText(context, com.android.internal.R.string.url_copy_success,
+                            Toast.LENGTH_LONG).show();
+                });
             }
 
+            @Override
             public void onFail(String message, Exception e) {
-                Toast.makeText(getContext(), com.android.internal.R.string.url_copy_failed, Toast.LENGTH_LONG).show();
                 Log.e(TAG, message, e);
+                mHandler.post(() -> Toast.makeText(context,
+                        com.android.internal.R.string.url_copy_failed,
+                        Toast.LENGTH_LONG).show());
             }
         });
     }

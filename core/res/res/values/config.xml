@@ -7293,4 +7293,10 @@
          features. Examples include the search functionality or the app
          predictor. -->
     <string name="config_systemVendorIntelligence" translatable="false"></string>
+
+    <!-- BMobile: LMO freeform pop-up (Avium policy compatibility) -->
+    <bool name="config_popUpView_defaultNotificationPortJump">true</bool>
+    <bool name="config_popUpView_defaultNotificationLandJump">false</bool>
+    <integer name="config_popUpView_defaultSingleTapAction">1</integer>
+    <integer name="config_popUpView_defaultDoubleTapAction">2</integer>
 </resources>

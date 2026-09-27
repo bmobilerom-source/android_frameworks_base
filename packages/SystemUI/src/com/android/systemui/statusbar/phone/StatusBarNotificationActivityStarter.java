@@ -50,6 +50,7 @@ import com.android.internal.jank.InteractionJankMonitor;
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.statusbar.NotificationVisibility;
 import com.android.internal.util.FrameworkStatsLog;
+import com.android.internal.util.bmobile.BmobileFreeformLaunchHelper;
 import com.android.internal.widget.LockPatternUtils;
 import com.android.systemui.ActivityIntentHelper;
 import com.android.systemui.EventLogTags;
@@ -150,6 +151,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
     private final PowerInteractor mPowerInteractor;
     private final UserTracker mUserTracker;
     private final OnUserInteractionCallback mOnUserInteractionCallback;
+    private final PopUpViewController mPopUpViewController;
 
     private boolean mIsCollapsingToShowActivityOverLockscreen;
 
@@ -187,7 +189,8 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
             NotificationLaunchAnimatorControllerProvider notificationAnimationProvider,
             LaunchFullScreenIntentProvider launchFullScreenIntentProvider,
             PowerInteractor powerInteractor,
-            UserTracker userTracker) {
+            UserTracker userTracker,
+            PopUpViewController popUpViewController) {
         mContext = context;
         mDisplayId = displayId;
         mMainThreadHandler = mainThreadHandler;
@@ -220,6 +223,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
         mNotificationAnimationProvider = notificationAnimationProvider;
         mPowerInteractor = powerInteractor;
         mUserTracker = userTracker;
+        mPopUpViewController = popUpViewController;
 
         launchFullScreenIntentProvider.registerListener(entry -> launchFullScreenIntent(entry));
     }
@@ -493,6 +497,15 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
             boolean animate,
             boolean isActivityIntent) {
         mLogger.logStartNotificationIntent(entry);
+        final int userId = mUserTracker.getUserId();
+        if (isActivityIntent
+                && !mKeyguardStateController.isShowing()
+                && mPopUpViewController.shouldJumpNotificationWithPopUp()
+                && BmobileFreeformLaunchHelper.tryLaunchFromNotificationPendingIntent(
+                        mContext, intent, userId)) {
+            mLogger.logSendPendingIntent(entry, intent, ActivityManager.START_SUCCESS);
+            return;
+        }
         try {
             ActivityTransitionAnimator.Controller animationController =
                     new StatusBarTransitionAnimatorController(

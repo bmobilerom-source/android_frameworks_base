@@ -71,12 +71,13 @@ class BubbleNoticeSettingsRepository(
     }
 
     /**
-     * If the allowlist setting has never been written, seed Messages + SafeAlert when installed.
-     * An explicit empty string means the user cleared the list.
+     * Vendor defaults often store an empty string for the allowlist. Treat null **and** blank
+     * as unset and seed Messages + SafeAlert when installed — otherwise the master toggle
+     * appears on while no packages can ever show a bubble.
      */
     fun readOrSeedEnabledApps(): Set<String> {
         val raw = getStringOrNull(LineageSettings.System.STATUS_BAR_BUBBLE_NOTICE_ENABLED_APPS)
-        if (raw == null) {
+        if (raw == null || raw.isBlank()) {
             val seeded = BubbleNoticeDefaults.installedPreferredPackages(context)
             writeEnabledApps(seeded)
             return seeded

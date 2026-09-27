@@ -43,6 +43,8 @@ object BubbleNoticeRules {
         if (isBlocked(sbn)) {
             return false
         }
+        // Empty allowlist means "not configured" and should be seeded elsewhere; never
+        // treat it as match-all (unlike Island) so kids stay on Messages/SafeAlert.
         if (settings.enabledApps.isEmpty() || !settings.enabledApps.contains(sbn.packageName)) {
             return false
         }
@@ -56,10 +58,8 @@ object BubbleNoticeRules {
         if (notification.fullScreenIntent != null) {
             return false
         }
-        // Skip notifications that already participate in AOSP Bubbles.
-        if (notification.bubbleMetadata != null) {
-            return false
-        }
+        // Do not skip bubbleMetadata — Messaging-style apps often set it and would
+        // never appear in Bubble Notice if we filtered them out.
         when (notification.category) {
             Notification.CATEGORY_SYSTEM,
             Notification.CATEGORY_SERVICE,

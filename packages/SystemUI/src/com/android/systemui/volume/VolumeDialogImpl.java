@@ -936,6 +936,21 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
     }
 
     /**
+     * Leaving silent/vibrate must not restore STREAM_RING to UI index 1. On a 7-step
+     * speaker curve that is nearly inaudible and causes missed calls.
+     */
+    private int getRingRestoreLevel() {
+        return getRingRestoreLevel(findRow(STREAM_RING));
+    }
+
+    private int getRingRestoreLevel(VolumeRow row) {
+        if (row != null && row.lastAudibleLevel > 1) {
+            return row.lastAudibleLevel;
+        }
+        return Math.max(1, AudioSystem.getDefaultStreamVolume(STREAM_RING));
+    }
+
+    /**
      * Print dump info for debugging.
      */
     public void dump(PrintWriter writer, String[] unusedArgs) {
@@ -1024,7 +1039,7 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
                             mController.setRingerMode(
                                     AudioManager.RINGER_MODE_NORMAL, false);
                             if (row.ss.level == 0) {
-                                mController.setStreamVolume(stream, 1);
+                                mController.setStreamVolume(stream, getRingRestoreLevel(row));
                             }
                         }
                     } else {
@@ -1397,7 +1412,8 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
                 } else {
                     newRingerMode = AudioManager.RINGER_MODE_NORMAL;
                     if (ss.level == 0) {
-                        mController.setStreamVolume(AudioManager.STREAM_RING, 1);
+                        mController.setStreamVolume(AudioManager.STREAM_RING,
+                                getRingRestoreLevel());
                     }
                 }
 
@@ -2995,7 +3011,7 @@ public class VolumeDialogImpl implements VolumeDialog, Dumpable,
         private int iconState;  // from Events
         private ObjectAnimator anim;  // slider progress animation for non-touch-related updates
         private int animTargetProgress;
-        private int lastAudibleLevel = 1;
+        private int lastAudibleLevel = 5;
         private HapticSliderPlugin mHapticPlugin;
 
         void setIcon(int iconRes, Resources.Theme theme) {

@@ -25,6 +25,8 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <uses-permission android:name="com.libremobileos.permission.START_FREEFORM" />
+
     <!-- Lockscreen media art: Media3 players publish https album-art URIs (e.g. ytimg). -->
     <uses-permission android:name="android.permission.INTERNET" />
 

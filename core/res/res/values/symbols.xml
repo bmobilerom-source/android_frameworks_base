@@ -4404,6 +4404,11 @@
   <java-symbol type="string" name="bmobile_alerter_cmas_text" />
   <java-symbol type="string" name="bmobile_alerter_thermal_title" />
   <java-symbol type="string" name="bmobile_alerter_thermal_text" />
+
+  <java-symbol type="bool" name="config_popUpView_defaultNotificationPortJump" />
+  <java-symbol type="bool" name="config_popUpView_defaultNotificationLandJump" />
+  <java-symbol type="integer" name="config_popUpView_defaultSingleTapAction" />
+  <java-symbol type="integer" name="config_popUpView_defaultDoubleTapAction" />
   <java-symbol type="string" name="bmobile_alerter_no_service_title" />
   <java-symbol type="string" name="bmobile_alerter_no_service_text" />
   <java-symbol type="string" name="dynamic_mode_notification_channel_name" />

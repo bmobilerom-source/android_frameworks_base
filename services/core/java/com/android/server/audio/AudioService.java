@@ -6229,7 +6229,9 @@ public class AudioService extends IAudioService.Stub
             if (isMuted == shouldMute) continue;
             if (!shouldMute) {
                 // unmute
-                // ring and notifications volume should never be 0 when not silenced
+                // Ring/notification must not stay at 0 after leaving silent/vibrate.
+                // AOSP used UI index 1, which is nearly inaudible on 7-step speaker curves
+                // (media curve starts at -58 dB). Restore the configured default instead.
                 if (sStreamVolumeAlias.get(streamType) == AudioSystem.STREAM_RING
                         || sStreamVolumeAlias.get(streamType) == AudioSystem.STREAM_NOTIFICATION) {
                     synchronized (VolumeStreamState.class) {
@@ -6237,7 +6239,12 @@ public class AudioService extends IAudioService.Stub
                             int device = vss.mIndexMap.keyAt(i);
                             int value = vss.mIndexMap.valueAt(i);
                             if (value == 0) {
-                                vss.setIndex(10, device, TAG, true /*hasModifyAudioSettings*/);
+                                int restoreUi = AudioSystem.getDefaultStreamVolume(streamType);
+                                if (restoreUi < 1) {
+                                    restoreUi = 1;
+                                }
+                                vss.setIndex(restoreUi * 10, device, TAG,
+                                        true /*hasModifyAudioSettings*/);
                             }
                         }
                         // Persist volume for stream ring when it is changed here
@@ -7016,10 +7023,54 @@ public class AudioService extends IAudioService.Stub
         mSoundDoseHelper.restoreMusicActiveMs();
         mSoundDoseHelper.enforceSafeMediaVolumeIfActive(TAG);
 
+        ensureAudibleRingVolumeAfterLoad();
+
         if (DEBUG_VOL) {
             Log.d(TAG, "Restoring device volume behavior");
         }
         restoreDeviceVolumeBehavior();
+    }
+
+    /**
+     * Pixel-class speakers plus the 7-step RING curve make UI index 1–2 inaudible.
+     * First boot after this change lifts every stored RING index up to the configured
+     * default. Later boots only repair the whisper steps (1–2) if ringer is normal.
+     */
+    private void ensureAudibleRingVolumeAfterLoad() {
+        if (mRingerMode == AudioManager.RINGER_MODE_SILENT
+                || mRingerMode == AudioManager.RINGER_MODE_VIBRATE) {
+            return;
+        }
+        final VolumeStreamState vss = getVssForStream(AudioSystem.STREAM_RING);
+        if (vss == null) {
+            return;
+        }
+        final int defaultUi = Math.max(1,
+                AudioSystem.getDefaultStreamVolume(AudioSystem.STREAM_RING));
+        final boolean oneTime = Settings.Secure.getIntForUser(mContentResolver,
+                Settings.Secure.BMOBILE_RING_VOLUME_AUDIBLE_FLOOR, 0,
+                UserHandle.USER_CURRENT) == 0;
+        final int floorUi = oneTime ? defaultUi : Math.min(3, defaultUi);
+        synchronized (VolumeStreamState.class) {
+            boolean changed = false;
+            for (int i = 0; i < vss.mIndexMap.size(); i++) {
+                final int device = vss.mIndexMap.keyAt(i);
+                final int ui = vss.mIndexMap.valueAt(i) / 10;
+                if (ui > 0 && ui < floorUi) {
+                    vss.setIndex(floorUi * 10, device, TAG, true /*hasModifyAudioSettings*/);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                sendMsg(mAudioHandler, MSG_PERSIST_VOLUME, SENDMSG_QUEUE,
+                        getDeviceForStream(AudioSystem.STREAM_RING), 0, vss, PERSIST_DELAY);
+            }
+        }
+        if (oneTime) {
+            Settings.Secure.putIntForUser(mContentResolver,
+                    Settings.Secure.BMOBILE_RING_VOLUME_AUDIBLE_FLOOR, 1,
+                    UserHandle.USER_CURRENT);
+        }
     }
 
     /** @see AudioManager#getAvailableCommunicationDevices(int) */

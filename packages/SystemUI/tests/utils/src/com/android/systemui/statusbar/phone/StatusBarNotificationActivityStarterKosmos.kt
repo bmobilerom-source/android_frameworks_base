@@ -48,6 +48,7 @@ import com.android.systemui.statusbar.policy.keyguardStateController
 import com.android.systemui.wmshell.bubblesManager
 import java.util.Optional
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import org.mockito.Mockito.mock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 val Kosmos.statusBarNotificationActivityStarter by
@@ -86,5 +87,6 @@ val Kosmos.statusBarNotificationActivityStarter by
             launchFullScreenIntentProvider,
             powerInteractor,
             userTracker,
+            mock(PopUpViewController::class.java),
         )
     }

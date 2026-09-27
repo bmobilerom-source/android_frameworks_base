@@ -267,7 +267,8 @@ public class StatusBarNotificationActivityStarterTest extends SysuiTestCase {
                         notificationAnimationProvider,
                         mock(LaunchFullScreenIntentProvider.class),
                         mPowerInteractor,
-                        mUserTracker
+                        mUserTracker,
+                        mock(PopUpViewController.class)
                 );
 
         // set up dismissKeyguardThenExecute to synchronously invoke the OnDismissAction arg

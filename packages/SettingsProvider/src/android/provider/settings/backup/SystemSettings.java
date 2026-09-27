@@ -124,6 +124,11 @@ public class SystemSettings {
                 Settings.System.PREFERRED_REGION,
                 Settings.System.ONGOING_ACTION_CHIP
         ));
+        settings.add(Settings.System.POP_UP_NOTIFICATION_JUMP_PORTRAIT);
+        settings.add(Settings.System.POP_UP_NOTIFICATION_JUMP_LANDSCAPE);
+        settings.add(Settings.System.POP_UP_NOTIFICATION_BLACKLIST);
+        settings.add(Settings.System.POP_UP_SINGLE_TAP_ACTION);
+        settings.add(Settings.System.POP_UP_DOUBLE_TAP_ACTION);
         if (Flags.backUpSmoothDisplayAndForcePeakRefreshRate()) {
             settings.add(Settings.System.PEAK_REFRESH_RATE);
             settings.add(Settings.System.MIN_REFRESH_RATE);

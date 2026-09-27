@@ -2189,6 +2189,15 @@ public final class SystemServer implements Dumpable {
             }
             t.traceEnd();
 
+            t.traceBegin("StartBmobileFreeformBridge");
+            try {
+                mSystemServiceManager.startService(
+                        com.android.server.bmobile.BmobileFreeformBridgeService.class);
+            } catch (Throwable e) {
+                reportWtf("starting Bmobile FreeformBridge", e);
+            }
+            t.traceEnd();
+
             if (context.getPackageManager().hasSystemFeature(
                     PackageManager.FEATURE_WIFI)) {
                 // Wifi Service must be started first for wifi-related services.
