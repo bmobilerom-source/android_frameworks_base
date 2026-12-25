@@ -83,11 +83,18 @@ object MediaSessionSelector {
             val packageName = controller.packageName
             if (playbackInfo.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
                 remotePackages.add(packageName)
+                // Prefer local over a same-package cast session, but keep a remote fallback.
+                // Media3 / Muzza often reports PLAYBACK_TYPE_REMOTE for stream playback.
                 if (playingLocal?.packageName == packageName) {
                     playingLocal = null
                 }
                 if (activeLocal?.packageName == packageName) {
                     activeLocal = null
+                }
+                if (isPlayingState(state)) {
+                    playingAny = pickPreferred(playingAny, controller, preferredPackage)
+                } else {
+                    activeAny = pickPreferred(activeAny, controller, preferredPackage)
                 }
                 continue
             }

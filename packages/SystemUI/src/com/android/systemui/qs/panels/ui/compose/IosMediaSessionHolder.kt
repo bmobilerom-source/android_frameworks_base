@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.android.systemui.util.MediaSessionSelector
 
 /** Shared media playback snapshot for the iOS-style QS music card. */
 data class IosMediaState(
@@ -42,6 +43,7 @@ data class IosMediaState(
  */
 object IosMediaSessionHolder {
     private var refCount = 0
+    private var appContext: Context? = null
     private var sessionManager: MediaSessionManager? = null
     private var sessionListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
     private var controllerCallback: MediaController.Callback? = null
@@ -52,9 +54,10 @@ object IosMediaSessionHolder {
 
     fun acquire(context: Context) {
         if (refCount++ > 0) return
-        val appContext = context.applicationContext
+        val ctx = context.applicationContext
+        appContext = ctx
         sessionManager =
-            appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+            ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         refreshActiveSessions()
         sessionListener =
             MediaSessionManager.OnActiveSessionsChangedListener { refreshActiveSessions() }
@@ -77,6 +80,7 @@ object IosMediaSessionHolder {
         controllerCallback = null
         currentController = null
         sessionManager = null
+        appContext = null
     }
 
     private fun attachCallback(ctrl: MediaController?) {
@@ -110,14 +114,14 @@ object IosMediaSessionHolder {
                 emptyList()
             }
 
+        val ctx = appContext
+        val preferred = ctx?.let { MediaSessionSelector.getPreferredPackage(it) }.orEmpty()
         val active =
-            sessions.firstOrNull { ctrl ->
-                ctrl.playbackState?.state == PlaybackState.STATE_PLAYING ||
-                    ctrl.playbackState?.state == PlaybackState.STATE_PAUSED ||
-                    ctrl.playbackState?.state == PlaybackState.STATE_FAST_FORWARDING ||
-                    ctrl.playbackState?.state == PlaybackState.STATE_REWINDING ||
-                    ctrl.playbackState?.state == PlaybackState.STATE_BUFFERING
-            } ?: sessions.firstOrNull()
+            MediaSessionSelector.selectBestController(sessions, preferred)
+                ?: sessions.firstOrNull { ctrl ->
+                    val state = ctrl.playbackState?.state ?: PlaybackState.STATE_NONE
+                    MediaSessionSelector.isActiveMediaState(state)
+                }
 
         attachCallback(active)
 
@@ -129,16 +133,27 @@ object IosMediaSessionHolder {
         val meta = active.metadata
         mediaState =
             IosMediaState(
-                title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                title =
+                    meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                        ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
                 artist =
                     meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                         ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
-                albumArt =
-                    meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                        ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART),
-                isPlaying = active.playbackState?.state == PlaybackState.STATE_PLAYING,
+                albumArt = artworkFromMetadata(meta),
+                isPlaying = MediaSessionSelector.isPlayingState(
+                    active.playbackState?.state ?: PlaybackState.STATE_NONE
+                ),
                 controller = active,
             )
+    }
+
+    private fun artworkFromMetadata(meta: MediaMetadata?): Bitmap? {
+        if (meta == null) {
+            return null
+        }
+        return meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
     }
 }
 
