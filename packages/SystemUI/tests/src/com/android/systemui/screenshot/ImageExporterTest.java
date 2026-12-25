@@ -21,6 +21,7 @@ import static com.android.systemui.screenshot.ImageExporter.createSystemFileDisp
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
@@ -35,7 +36,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.net.Uri;
-import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.UserHandle;
@@ -160,7 +160,7 @@ public class ImageExporterTest extends SysuiTestCase {
                         "3c11da99-9284-4863-b1d5-6f3684976814",
                         exifInterface.getAttribute(ExifInterface.TAG_IMAGE_UNIQUE_ID));
 
-                assertEquals("Exif " + ExifInterface.TAG_SOFTWARE, "Android " + Build.DISPLAY,
+                assertNull("Exif " + ExifInterface.TAG_SOFTWARE,
                         exifInterface.getAttribute(ExifInterface.TAG_SOFTWARE));
 
                 assertEquals("Exif " + ExifInterface.TAG_IMAGE_WIDTH, 100,
@@ -168,11 +168,11 @@ public class ImageExporterTest extends SysuiTestCase {
                 assertEquals("Exif " + ExifInterface.TAG_IMAGE_LENGTH, 100,
                         exifInterface.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0));
 
-                assertEquals("Exif " + ExifInterface.TAG_DATETIME_ORIGINAL, "2020:12:15 13:15:00",
+                assertNull("Exif " + ExifInterface.TAG_DATETIME_ORIGINAL,
                         exifInterface.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL));
-                assertEquals("Exif " + ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, "000",
+                assertNull("Exif " + ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
                         exifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL));
-                assertEquals("Exif " + ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "-05:00",
+                assertNull("Exif " + ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
                         exifInterface.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL));
             }
         } finally {
