@@ -338,29 +338,12 @@ public class QuickStatusBarHeader extends FrameLayout
                 // When custom header is disabled, show a default/fallback header instead of hiding
                 mCurrentBackground = null;
 
-                // Try to load any available header image as default
-                // Include references to all 101 headers (0-100) to ensure they're compiled into the APK
-                int[] possibleDefaults = {
-                    R.drawable.qs_header_image_101,
-                    R.drawable.qs_header_image_102,
-                    R.drawable.qs_header_image_103,
-                    R.drawable.qs_header_image_104,
-                    R.drawable.qs_header_image_105,
-                    R.drawable.qs_header_image_106,
-                    R.drawable.qs_header_image_107,
-                    R.drawable.qs_header_image_108,
-                    R.drawable.qs_header_image_109,
-                    R.drawable.qs_header_image_110,
-                    R.drawable.qs_header_image_111,
-                    R.drawable.qs_header_image_112,
-                    R.drawable.qs_header_image_113,
-                    R.drawable.qs_header_image_114,
-                    R.drawable.qs_header_image_115,
-                    R.drawable.qs_header_image_116,
-                    R.drawable.qs_header_image_117,
-                    R.drawable.qs_header_image_118,
-                    R.drawable.qs_header_image_119
-                };
+                // Classic BMobile pack (qs_header_image_1..100)
+                int[] possibleDefaults = new int[100];
+                for (int i = 0; i < 100; i++) {
+                    possibleDefaults[i] = getResources().getIdentifier(
+                            "qs_header_image_" + (i + 1), "drawable", getContext().getPackageName());
+                }
 
                 for (int resId : possibleDefaults) {
                     try {
@@ -428,8 +411,7 @@ public class QuickStatusBarHeader extends FrameLayout
             mCurrentBackground = null;
             // When no header is set, try to show a default header
             try {
-                // Supreme pack starts at 101 (legacy qs_header_image_0..100 removed)
-                Drawable defaultHeader = getContext().getDrawable(R.drawable.qs_header_image_101);
+                Drawable defaultHeader = getContext().getDrawable(R.drawable.qs_header_image_1);
                 if (defaultHeader == null) {
                     defaultHeader = getContext().getDrawable(R.drawable.default_qs_header);
                 }

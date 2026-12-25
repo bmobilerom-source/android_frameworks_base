@@ -433,11 +433,11 @@
     <!-- Lineage custom: Lockscreen widgets default enablement -->
     <integer name="def_lockscreen_widgets_enabled">1</integer>
 
-    <!-- Custom header defaults -->
+    <!-- Custom header defaults (classic pack qs_header_image_1..100) -->
     <integer name="def_status_bar_custom_header">1</integer>
     <integer name="def_status_bar_custom_header_height">350</integer>
     <integer name="def_status_bar_custom_header_shadow">0</integer>
-    <string name="def_status_bar_custom_header_image" translatable="false">com.android.systemui/qs_header_image_101</string>
+    <string name="def_status_bar_custom_header_image" translatable="false">com.android.systemui/qs_header_image_1</string>
     <string name="def_status_bar_custom_header_provider" translatable="false">static</string>
     <string name="def_lockscreen_widgets_extras" translatable="false">RINGER,TORCH,MEDIA,TIMER,QRSCANNER</string>
 

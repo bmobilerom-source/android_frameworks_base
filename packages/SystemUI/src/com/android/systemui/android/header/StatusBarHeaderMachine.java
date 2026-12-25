@@ -194,7 +194,7 @@ public class StatusBarHeaderMachine {
         // Fallbacks for testing when provider not set
         try {
             // Prefer a project-provided image if present
-            return mContext.getDrawable(com.android.systemui.res.R.drawable.qs_header_image_101);
+            return mContext.getDrawable(com.android.systemui.res.R.drawable.qs_header_image_1);
         } catch (Exception ignored) { }
         try {
             // Otherwise use a built-in gradient
