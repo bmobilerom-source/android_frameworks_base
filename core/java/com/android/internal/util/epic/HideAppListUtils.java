@@ -16,6 +16,20 @@ public class HideAppListUtils {
         SET
     }
 
+    /**
+     * WebView and Chrome must stay visible. Hiding the provider breaks every
+     * WebView app, and hiding Chrome leaves a black surface on Adreno 630.
+     */
+    private static final Set<String> PROTECTED_PACKAGES = Set.of(
+            "com.android.webview",
+            "com.google.android.webview",
+            "com.android.chrome",
+            "org.chromium.webview_shell");
+
+    private static boolean isProtectedPackage(String packageName) {
+        return packageName != null && PROTECTED_PACKAGES.contains(packageName);
+    }
+
     private static boolean isBootCompleted() {
         return SystemProperties.getBoolean("sys.boot_completed", false);
     }
@@ -25,7 +39,7 @@ public class HideAppListUtils {
     }
 
     public static boolean shouldHideAppList(ContentResolver cr, String packageName) {
-        if (cr == null || packageName == null) {
+        if (cr == null || packageName == null || isProtectedPackage(packageName)) {
             return false;
         }
         
@@ -70,7 +84,7 @@ public class HideAppListUtils {
             Set<String> appSet = new HashSet<>();
             for (String pkg : apps.split(",")) {
                 String trimmed = pkg != null ? pkg.trim() : "";
-                if (!trimmed.isEmpty()) {
+                if (!trimmed.isEmpty() && !isProtectedPackage(trimmed)) {
                     appSet.add(trimmed);
                 }
             }
@@ -98,8 +112,13 @@ public class HideAppListUtils {
             return;
         }
 
+        Action writeAction = action;
+        if (isProtectedPackage(packageName)) {
+            writeAction = Action.SET;
+        }
+
         final Set<String> apps = getApps(context);
-        switch (action) {
+        switch (writeAction) {
             case ADD:
                 apps.add(packageName);
                 break;
