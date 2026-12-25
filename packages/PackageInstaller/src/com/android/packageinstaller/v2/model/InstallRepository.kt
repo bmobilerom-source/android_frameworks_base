@@ -217,22 +217,20 @@ class InstallRepository(private val context: Context) {
             )
         }
 
-        if (InstallAppWhitelistPolicy.isEnabled(context)) {
-            val whitelistedSource =
-                (callingPackage?.let {
-                    InstallAppWhitelistPolicy.isPackageWhitelisted(context, it)
-                } == true)
-                    || InstallAppWhitelistPolicy.isUidWhitelisted(context, originatingUid)
-            if (!whitelistedSource) {
-                Log.e(
-                    LOG_TAG,
-                    "Install blocked by app whitelist, pkg=$callingPackage uid=$originatingUid"
-                )
-                return InstallAborted(
-                    ABORT_REASON_POLICY,
-                    message = UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY
-                )
-            }
+        val installerPackageName = sessionInfo?.installerPackageName
+        if (!InstallAppWhitelistPolicy.isInstallAllowed(
+                context, callingPackage, originatingUid, installerPackageName
+            )
+        ) {
+            Log.e(
+                LOG_TAG,
+                "Install blocked by app whitelist, pkg=$callingPackage " +
+                    "installer=$installerPackageName uid=$originatingUid"
+            )
+            return InstallAborted(
+                ABORT_REASON_POLICY,
+                message = UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY
+            )
         }
 
         maybeRemoveInvalidInstallerPackageName(callerInfo)

@@ -30,15 +30,37 @@ public final class InstallAppWhitelistPolicy {
     private static final String SETTINGS_KEY = "install_app_whitelist_enabled";
     private static final String[] DEFAULT_ALLOWED_PACKAGES = new String[] {
             "com.aurora.store",
+            "com.aurora.store.nightly",
+            "com.aurora.services",
             "com.android.vending",
-            "com.android.packageinstaller"
+            "com.android.packageinstaller",
+            "com.android.providers.downloads",
+            "com.android.documentsui"
     };
 
     private InstallAppWhitelistPolicy() {}
 
     public static boolean isEnabled(Context context) {
+        // Default off so Aurora Store works until the user opts into the restriction.
         return Settings.Secure.getInt(
-                context.getContentResolver(), SETTINGS_KEY, 1) != 0;
+                context.getContentResolver(), SETTINGS_KEY, 0) != 0;
+    }
+
+    /**
+     * Whether this install request may proceed when the AppSec whitelist is on.
+     * Checks the UI caller, the session installer, and the originating UID.
+     */
+    public static boolean isInstallAllowed(Context context, String callingPackage,
+            int originatingUid, String installerPackageName) {
+        if (!isEnabled(context)) {
+            return true;
+        }
+        if (isPackageWhitelisted(context, callingPackage)
+                || isPackageWhitelisted(context, installerPackageName)
+                || isUidWhitelisted(context, originatingUid)) {
+            return true;
+        }
+        return false;
     }
 
     public static boolean isPackageWhitelisted(Context context, String packageName) {

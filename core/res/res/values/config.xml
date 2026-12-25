@@ -6826,6 +6826,17 @@
     <!-- Default music player package for QS media card and media output routing -->
     <string name="config_defaultMusicPlayerPackage" translatable="false">com.maloy.muzza</string>
 
+    <!-- Packages allowed to request installs when AppSec install whitelist is enabled. -->
+    <string-array name="config_allowed_install_app_packages" translatable="false">
+        <item>com.aurora.store</item>
+        <item>com.aurora.store.nightly</item>
+        <item>com.aurora.services</item>
+        <item>com.android.vending</item>
+        <item>com.android.packageinstaller</item>
+        <item>com.android.providers.downloads</item>
+        <item>com.android.documentsui</item>
+    </string-array>
+
     <!-- Whether Low Power Standby is supported and can be enabled. -->
     <bool name="config_lowPowerStandbySupported">false</bool>
 
