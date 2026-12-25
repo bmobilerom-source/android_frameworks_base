@@ -31,8 +31,10 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.IBinder
 import android.os.PowerExemptionManager
+import android.os.Process
 import android.os.RemoteException
 import android.os.UserHandle
+import android.util.Log
 import android.provider.DeviceConfig.NAMESPACE_SYSTEMUI
 import android.text.format.DateUtils
 import android.util.ArrayMap
@@ -157,6 +159,7 @@ constructor(
 ) : Dumpable, FgsManagerController {
 
     companion object {
+        private const val TAG = "FgsManagerController"
         private const val INTERACTION_JANK_TAG = "active_background_apps"
         private const val DEFAULT_TASK_MANAGER_SHOW_FOOTER_DOT = false
         private const val DEFAULT_TASK_MANAGER_SHOW_STOP_BUTTON_FOR_USER_ALLOWLISTED_APPS = true
@@ -357,7 +360,9 @@ constructor(
 
     private fun getNumVisiblePackagesLocked(): Int {
         return runningTaskIdentifiers.keys.count {
-            it.uiControl != UIControl.HIDE_ENTRY && currentProfileIds.contains(it.userId)
+            it.uid != Process.INVALID_UID &&
+                it.uiControl != UIControl.HIDE_ENTRY &&
+                currentProfileIds.contains(it.userId)
         }
     }
 
@@ -380,7 +385,10 @@ constructor(
 
     private fun getNumVisibleButtonsLocked(): Int {
         return runningTaskIdentifiers.keys.count {
-            it.uiControl != UIControl.HIDE_BUTTON && currentProfileIds.contains(it.userId)
+            it.uid != Process.INVALID_UID &&
+                it.uiControl != UIControl.HIDE_BUTTON &&
+                it.uiControl != UIControl.HIDE_ENTRY &&
+                currentProfileIds.contains(it.userId)
         }
     }
 
@@ -555,7 +563,12 @@ constructor(
                 SysUiStatsLog.TASK_MANAGER_EVENT_REPORTED__EVENT__VIEWED
             }
         backgroundExecutor.execute {
-            val uid = packageManager.getPackageUidAsUser(packageName, userId)
+            val uid = try {
+                packageManager.getPackageUidAsUser(packageName, userId)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "FGS package gone: $packageName u$userId")
+                return@execute
+            }
             SysUiStatsLog.write(
                 SysUiStatsLog.TASK_MANAGER_EVENT_REPORTED,
                 uid,
@@ -708,7 +721,14 @@ constructor(
     }
 
     private inner class UserPackage(val userId: Int, val packageName: String) {
-        val uid by lazy { packageManager.getPackageUidAsUser(packageName, userId) }
+        val uid by lazy {
+            try {
+                packageManager.getPackageUidAsUser(packageName, userId)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "FGS package gone: $packageName u$userId")
+                Process.INVALID_UID
+            }
+        }
         var backgroundRestrictionExemptionReason = PowerExemptionManager.REASON_DENIED
 
         private var uiControlInitialized = false
@@ -722,6 +742,11 @@ constructor(
             private set
 
         fun updateUiControl() {
+            if (uid == Process.INVALID_UID) {
+                uiControl = UIControl.HIDE_ENTRY
+                uiControlInitialized = true
+                return
+            }
             backgroundRestrictionExemptionReason =
                 activityManager.getBackgroundRestrictionExemptionReason(uid)
             uiControl =
