@@ -89,7 +89,7 @@ public class WindowOnBackInvokedDispatcher implements OnBackInvokedDispatcher {
     private static final boolean ENABLE_PREDICTIVE_BACK = SystemProperties
             .getInt("persist.wm.debug.predictive_back", 1) != 0;
     private static final boolean ALWAYS_ENFORCE_PREDICTIVE_BACK = SystemProperties
-            .getInt("persist.wm.debug.predictive_back_always_enforce", 0) != 0;
+            .getInt("persist.wm.debug.predictive_back_always_enforce", 1) != 0;
     private static final boolean PREDICTIVE_BACK_FALLBACK_WINDOW_ATTRIBUTE =
             SystemProperties.getInt("persist.wm.debug.predictive_back_fallback_window_attribute", 0)
                     != 0;
