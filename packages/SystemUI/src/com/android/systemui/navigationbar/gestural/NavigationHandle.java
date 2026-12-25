@@ -23,6 +23,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
@@ -38,6 +39,9 @@ import com.android.systemui.res.R;
 public class NavigationHandle extends View implements ButtonInterface {
 
     protected final Paint mPaint = new Paint();
+    protected final Path mSquigglePath = new Path();
+    private static final int SQUIGGLE_WAVES = 3;
+    private static final int SQUIGGLE_STEPS = 48;
     private @ColorInt final int mLightColor;
     private @ColorInt final int mDarkColor;
     protected final float mRadius;
@@ -87,6 +91,9 @@ public class NavigationHandle extends View implements ButtonInterface {
         mLightColor = Utils.getColorAttrDefaultColor(lightContext, R.attr.homeHandleColor);
         mDarkColor = Utils.getColorAttrDefaultColor(darkContext, R.attr.homeHandleColor);
         mPaint.setAntiAlias(true);
+        mPaint.setStyle(Paint.Style.STROKE);
+        mPaint.setStrokeCap(Paint.Cap.ROUND);
+        mPaint.setStrokeJoin(Paint.Join.ROUND);
         setFocusable(false);
     }
 
@@ -119,8 +126,25 @@ public class NavigationHandle extends View implements ButtonInterface {
         float width = getWidth() + additionalWidth;
         float x = -additionalWidth;
         float y = navHeight - mBottom - height + (additionalHeight / 2);
-        float adjustedRadius = height / 2;
-        canvas.drawRoundRect(x, y, width, y + height, adjustedRadius, adjustedRadius, mPaint);
+        mPaint.setStrokeWidth(height);
+        buildSquiggle(x, y + height / 2f, width, height * 0.65f);
+        canvas.drawPath(mSquigglePath, mPaint);
+    }
+
+    protected void buildSquiggle(float left, float centerY, float width, float amplitude) {
+        mSquigglePath.reset();
+        float right = left + width;
+        if (width <= 0f) {
+            return;
+        }
+        mSquigglePath.moveTo(left, centerY);
+        for (int i = 1; i <= SQUIGGLE_STEPS; i++) {
+            float t = i / (float) SQUIGGLE_STEPS;
+            float px = left + t * (right - left);
+            float py = centerY
+                    + amplitude * (float) Math.sin(t * SQUIGGLE_WAVES * 2.0 * Math.PI);
+            mSquigglePath.lineTo(px, py);
+        }
     }
 
     @Override
